@@ -235,17 +235,13 @@ async function processTask(task) {
       localFiles.push(await downloadAndVerify(file, tmpDir))
     }
 
-    // rootFid 为 0/空时省略 --parent-fid：夸克 API 对根目录直接建文件夹会返回
-    // 12005 文件无权限，省略后 CLI 会在默认目录（来自：WorkBuddy）下创建。
-    const rootArgs = ['create-folder', '--dir-path', CONFIG.shareTitlePrefix]
-    if (CONFIG.rootFid && CONFIG.rootFid !== '0') rootArgs.push('--parent-fid', CONFIG.rootFid)
-    const rootResult = await runCli(rootArgs)
-    const rootFid = parseFid(rootResult)
-    const versionResult = await runCli([
-      'create-folder', '--dir-path', task.version, '--parent-fid', rootFid,
-    ])
+    // 用 dir-path 一次建好多级目录（如 "ADMT/1.5.7"），全程省略 --parent-fid。
+    // 夸克 API 对 --parent-fid 0/根目录建文件夹会返回 12005 文件无权限；
+    // 省略后 CLI 在默认目录（来自：WorkBuddy）下按路径创建，返回最后一级 FID。
+    const folderPath = `${CONFIG.shareTitlePrefix}/${task.version}`
+    const versionResult = await runCli(['create-folder', '--dir-path', folderPath])
     const versionFid = parseFid(versionResult)
-    log(`  网盘目录 FID: ${versionFid}`)
+    log(`  网盘目录 FID: ${versionFid} (${folderPath})`)
 
     log('  开始上传...')
     const uploadResult = await runCli(['upload', ...localFiles, '--parent-fid', versionFid])

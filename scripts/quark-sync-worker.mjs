@@ -22,6 +22,7 @@
 import { createHash } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, rmSync, readFileSync } from 'node:fs'
 import { join, resolve, basename, dirname } from 'node:path'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { Readable } from 'node:stream'
@@ -42,7 +43,8 @@ function failExit(msg) {
   process.exit(1)
 }
 
-// ---------- 本地引导配置（只有两个字段，其余走数据库）----------
+// ---------- 本地引导配置 ----------
+// 必填：apiBase + token。可选覆盖：cliPath / downloadDir 等（本地部署时用本机路径覆盖数据库值）。
 function loadBootstrap() {
   if (!existsSync(configFile)) {
     failExit(`缺少引导文件 ${configFile}。请在后台系统设置「夸克归档执行器」复制配置并保存为该 JSON 文件。`)
@@ -56,7 +58,11 @@ function loadBootstrap() {
   const apiBase = String(data.apiBase || '').trim().replace(/\/$/, '')
   const token = String(data.token || '').trim()
   if (!apiBase || !token) failExit('引导文件必须包含 apiBase 与 token 两个字段')
-  return { apiBase, token }
+  const overrides = {}
+  for (const key of ['cliPath', 'downloadDir', 'rootFid', 'shareTitlePrefix', 'sessionInput', 'pollIntervalMs']) {
+    if (data[key] !== undefined && data[key] !== null && data[key] !== '') overrides[key] = data[key]
+  }
+  return { apiBase, token, overrides }
 }
 
 const bootstrap = loadBootstrap()
@@ -65,10 +71,11 @@ const CONFIG = {
   token: bootstrap.token,
   cliPath: '',
   rootFid: '0',
-  downloadDir: '/tmp/admt-quark-sync',
+  downloadDir: join(tmpdir(), 'admt-quark-sync'),
   pollIntervalMs: 10 * 60 * 1000,
   shareTitlePrefix: 'ADMT',
   sessionInput: '自动归档 ADMT 安装包',
+  localOverrides: bootstrap.overrides,
 }
 
 let sessionId = `${Math.floor(Date.now() / 1000)}-${Math.random().toString(36).slice(2, 8)}`
@@ -103,6 +110,17 @@ async function refreshConfig() {
   CONFIG.pollIntervalMs = Number(remote.pollIntervalMs) || CONFIG.pollIntervalMs
   CONFIG.shareTitlePrefix = remote.shareTitlePrefix || CONFIG.shareTitlePrefix
   CONFIG.sessionInput = remote.sessionInput || CONFIG.sessionInput
+
+  // 本地引导文件里的可选项优先（Windows 本机部署用本机 CLI 路径与缓存目录覆盖数据库值）
+  const ov = CONFIG.localOverrides || {}
+  if (ov.cliPath) CONFIG.cliPath = String(ov.cliPath)
+  if (ov.downloadDir) CONFIG.downloadDir = String(ov.downloadDir)
+  if (ov.rootFid !== undefined) CONFIG.rootFid = String(ov.rootFid)
+  if (ov.shareTitlePrefix) CONFIG.shareTitlePrefix = String(ov.shareTitlePrefix)
+  if (ov.sessionInput) CONFIG.sessionInput = String(ov.sessionInput)
+  if (ov.pollIntervalMs) CONFIG.pollIntervalMs = Number(ov.pollIntervalMs) || CONFIG.pollIntervalMs
+
+  if (!CONFIG.cliPath) throw new Error('未配置夸克 CLI 路径：请在后台保存，或在引导文件里加 cliPath')
   mkdirSync(CONFIG.downloadDir, { recursive: true })
 }
 

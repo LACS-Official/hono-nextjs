@@ -180,6 +180,16 @@ interface AppConfigState {
   githubToken: string
   cronSecret: string
 
+  // 夸克归档执行器（配置存数据库）
+  quarkWorkerToken: string
+  quarkCliPath: string
+  quarkRootFid: string
+  quarkDownloadDir: string
+  quarkPollMinutes: string
+  quarkShareTitlePrefix: string
+  quarkSyncRepos: string
+  quarkFolderPrefix: string
+
   mailProvider: string
   resendApiKey: string
   resendFrom: string
@@ -226,6 +236,15 @@ const defaultAppConfig: AppConfigState = {
 
   githubToken: '',
   cronSecret: '',
+
+  quarkWorkerToken: '',
+  quarkCliPath: '',
+  quarkRootFid: '0',
+  quarkDownloadDir: '/tmp/admt-quark-sync',
+  quarkPollMinutes: '10',
+  quarkShareTitlePrefix: 'ADMT',
+  quarkSyncRepos: '',
+  quarkFolderPrefix: '',
 
   mailProvider: 'resend',
   resendApiKey: '',
@@ -491,6 +510,34 @@ export default function SystemSettingsPage() {
       title: "已生成随机 Secret",
       description: "请点击「保存」以持久化并生效",
     })
+  }
+
+  const handleGenerateQuarkToken = () => {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
+    let randomStr = ''
+    for (let i = 0; i < 32; i++) {
+      randomStr += chars.charAt(Math.floor(Math.random() * chars.length))
+    }
+    const generated = `lacs_quark_${randomStr}`
+    setAppConfig(prev => ({ ...prev, quarkWorkerToken: generated }))
+    toast({
+      title: "已生成执行器 Token",
+      description: "请保存并重新复制执行器配置",
+    })
+  }
+
+  const handleCopyWorkerConfig = () => {
+    if (!appConfig.quarkWorkerToken) {
+      toast({ variant: "destructive", title: "请先生成并保存执行器 Token" })
+      return
+    }
+    handleCopyText(
+      JSON.stringify({
+        apiBase: currentOrigin || window.location.origin,
+        token: appConfig.quarkWorkerToken,
+      }, null, 2),
+      'secret'
+    )
   }
 
   const handleCopyText = (text: string, type: 'command' | 'secret') => {
@@ -1057,6 +1104,30 @@ export default function SystemSettingsPage() {
             break
           case 'cron_secret':
             next.cronSecret = s.value || ''
+            break
+          case 'quark_worker_token':
+            next.quarkWorkerToken = s.value || ''
+            break
+          case 'quark_cli_path':
+            next.quarkCliPath = s.value || ''
+            break
+          case 'quark_root_fid':
+            next.quarkRootFid = s.value || '0'
+            break
+          case 'quark_download_dir':
+            next.quarkDownloadDir = s.value || '/tmp/admt-quark-sync'
+            break
+          case 'quark_poll_interval_minutes':
+            next.quarkPollMinutes = s.value || '10'
+            break
+          case 'quark_share_title_prefix':
+            next.quarkShareTitlePrefix = s.value || 'ADMT'
+            break
+          case 'quark_sync_repos':
+            next.quarkSyncRepos = s.value || ''
+            break
+          case 'quark_folder_prefix':
+            next.quarkFolderPrefix = s.value || ''
             break
           case 'webhook_enabled':
             next.webhookEnabled = s.value === 'true'
@@ -2002,6 +2073,198 @@ export default function SystemSettingsPage() {
                       disabled={savingKey === 'cron_secret'}
                     >
                       保存
+                    </Button>
+                  </div>
+                </div>
+
+                {/* 夸克归档执行器：全部配置存于系统设置数据库 */}
+                <div className="p-4 space-y-3 border-t border-black/[0.05] dark:border-white/[0.06]">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5">
+                      夸克归档执行器（配置存数据库）
+                      {appConfig.quarkCliPath ? (
+                        <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] border-0">
+                          已配置
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] text-amber-600 dark:text-amber-400 border-amber-300">
+                          未配置
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                      自建服务器只需一份含 apiBase 与 token 的本地引导 JSON；CLI 路径、轮询间隔等全部从这里读取，保存后下一轮自动生效。
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">执行器 Token（仅服务器本地保存）</div>
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        type={appConfig.maskSensitiveData ? "password" : "text"}
+                        value={appConfig.quarkWorkerToken}
+                        onChange={(e) => setAppConfig(prev => ({ ...prev, quarkWorkerToken: e.target.value }))}
+                        placeholder="lacs_quark_..."
+                        className="h-8 rounded-lg text-xs font-mono flex-1"
+                      />
+                      <Button size="sm" variant="outline" className="h-8 rounded-lg text-xs px-2" onClick={handleGenerateQuarkToken}>生成</Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-lg text-xs px-2"
+                        onClick={() => handleCopyText(appConfig.quarkWorkerToken, 'secret')}
+                        disabled={!appConfig.quarkWorkerToken}
+                      >
+                        {copiedSecret ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-lg text-xs px-2.5"
+                        onClick={() => persistSettingItem('quark_worker_token', appConfig.quarkWorkerToken, 'quark_sync', '夸克归档执行器 Token', 'string')}
+                        disabled={savingKey === 'quark_worker_token'}
+                      >
+                        保存
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      value={appConfig.quarkCliPath}
+                      onChange={(e) => setAppConfig(prev => ({ ...prev, quarkCliPath: e.target.value }))}
+                      placeholder="服务器上的 quark-drive.cjs 绝对路径，例如 /opt/quark-drive/quark-drive.cjs"
+                      className="h-8 rounded-lg text-xs font-mono flex-1"
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 rounded-lg text-xs px-2.5"
+                      onClick={() => persistSettingItem('quark_cli_path', appConfig.quarkCliPath, 'quark_sync', '夸克 CLI 路径', 'string')}
+                      disabled={savingKey === 'quark_cli_path'}
+                    >
+                      保存路径
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div className="space-y-1">
+                      <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">轮询间隔（分钟）</div>
+                      <div className="flex gap-1.5">
+                        <Input
+                          type="number"
+                          min="1"
+                          value={appConfig.quarkPollMinutes}
+                          onChange={(e) => setAppConfig(prev => ({ ...prev, quarkPollMinutes: e.target.value }))}
+                          className="h-8 rounded-lg text-xs flex-1"
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-lg text-xs px-2"
+                          onClick={() => persistSettingItem('quark_poll_interval_minutes', appConfig.quarkPollMinutes, 'quark_sync', '夸克归档轮询间隔（分钟）', 'number')}
+                          disabled={savingKey === 'quark_poll_interval_minutes'}
+                        >保存</Button>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">网盘根目录 FID</div>
+                      <div className="flex gap-1.5">
+                        <Input
+                          value={appConfig.quarkRootFid}
+                          onChange={(e) => setAppConfig(prev => ({ ...prev, quarkRootFid: e.target.value }))}
+                          className="h-8 rounded-lg text-xs font-mono flex-1"
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-lg text-xs px-2"
+                          onClick={() => persistSettingItem('quark_root_fid', appConfig.quarkRootFid, 'quark_sync', '夸克网盘根目录 FID', 'string')}
+                          disabled={savingKey === 'quark_root_fid'}
+                        >保存</Button>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">分享标题前缀</div>
+                      <div className="flex gap-1.5">
+                        <Input
+                          value={appConfig.quarkShareTitlePrefix}
+                          onChange={(e) => setAppConfig(prev => ({ ...prev, quarkShareTitlePrefix: e.target.value }))}
+                          className="h-8 rounded-lg text-xs flex-1"
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-lg text-xs px-2"
+                          onClick={() => persistSettingItem('quark_share_title_prefix', appConfig.quarkShareTitlePrefix, 'quark_sync', '夸克分享标题前缀', 'string')}
+                          disabled={savingKey === 'quark_share_title_prefix'}
+                        >保存</Button>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">网盘一级目录名</div>
+                      <div className="flex gap-1.5">
+                        <Input
+                          value={appConfig.quarkFolderPrefix}
+                          onChange={(e) => setAppConfig(prev => ({ ...prev, quarkFolderPrefix: e.target.value }))}
+                          placeholder="留空用软件名"
+                          className="h-8 rounded-lg text-xs flex-1"
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-lg text-xs px-2"
+                          onClick={() => persistSettingItem('quark_folder_prefix', appConfig.quarkFolderPrefix, 'quark_sync', '夸克网盘一级目录名', 'string')}
+                          disabled={savingKey === 'quark_folder_prefix'}
+                        >保存</Button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">归档仓库白名单（逗号分隔，留空处理全部）</div>
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        value={appConfig.quarkSyncRepos}
+                        onChange={(e) => setAppConfig(prev => ({ ...prev, quarkSyncRepos: e.target.value }))}
+                        placeholder="LACS-Official/admt"
+                        className="h-8 rounded-lg text-xs font-mono flex-1"
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-lg text-xs px-2.5"
+                        onClick={() => persistSettingItem('quark_sync_repos', appConfig.quarkSyncRepos, 'quark_sync', '夸克归档仓库白名单', 'string')}
+                        disabled={savingKey === 'quark_sync_repos'}
+                      >保存</Button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">下载临时目录（留空使用 /tmp/admt-quark-sync）</div>
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        value={appConfig.quarkDownloadDir}
+                        onChange={(e) => setAppConfig(prev => ({ ...prev, quarkDownloadDir: e.target.value }))}
+                        className="h-8 rounded-lg text-xs font-mono flex-1"
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-lg text-xs px-2.5"
+                        onClick={() => persistSettingItem('quark_download_dir', appConfig.quarkDownloadDir, 'quark_sync', '夸克归档下载临时目录', 'string')}
+                        disabled={savingKey === 'quark_download_dir'}
+                      >保存</Button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                      复制引导 JSON，在服务器保存为 quark-sync-worker.config.json
+                    </div>
+                    <Button size="sm" variant="outline" className="h-8 rounded-lg text-xs px-2.5" onClick={handleCopyWorkerConfig}>
+                      <Copy className="h-3.5 w-3.5 mr-1" />
+                      复制执行器配置
                     </Button>
                   </div>
                 </div>

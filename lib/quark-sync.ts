@@ -12,6 +12,7 @@ import { eq, and } from 'drizzle-orm'
 import { unifiedDb as db, software, softwareVersionHistory } from '@/lib/unified-db-connection'
 import { initSystemConfigFromDb } from '@/lib/system-config-sync'
 import { normalizeVersion } from '@/lib/github-sync'
+import { loadQuarkSyncSettings, QUARK_KEYS } from '@/lib/quark-worker-config'
 
 const CLAIM_TIMEOUT_MS = 30 * 60 * 1000 // 领取后 30 分钟未完成视为僵尸任务，可重新领取
 const MAX_ATTEMPTS = 5
@@ -52,16 +53,16 @@ interface QuarkSyncState {
 }
 
 /** 只处理白名单仓库；未配置时处理全部关联 GitHub 的软件 */
-function allowedRepos(): string[] {
-  return (process.env.QUARK_SYNC_REPOS || '')
+function allowedRepos(raw: string): string[] {
+  return (raw || '')
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean)
 }
 
 /** 网盘根目录名（ADMT/版本号）；未配置时用软件名 */
-function folderPrefix(softwareName: string): string {
-  return (process.env.QUARK_SYNC_FOLDER_PREFIX || '').trim() || softwareName
+function folderPrefix(raw: string, softwareName: string): string {
+  return (raw || '').trim() || softwareName
 }
 
 function githubHeaders(): HeadersInit {
@@ -112,8 +113,10 @@ export async function listQuarkSyncTasks(): Promise<{
   skipped: string[]
 }> {
   await initSystemConfigFromDb()
+  const quarkSettings = await loadQuarkSyncSettings()
   const allSoftware = await db.select().from(software)
-  const whitelist = allowedRepos()
+  const whitelist = allowedRepos(quarkSettings[QUARK_KEYS.repos])
+  const prefixSetting = quarkSettings[QUARK_KEYS.folderPrefix]
   const tasks: QuarkSyncTask[] = []
   const skipped: string[] = []
   let scanned = 0
@@ -159,7 +162,7 @@ export async function listQuarkSyncTasks(): Promise<{
       continue
     }
 
-    const targetFolder = `${folderPrefix(item.name)}/${manifest.version}`
+    const targetFolder = `${folderPrefix(prefixSetting, item.name)}/${manifest.version}`
     tasks.push({
       versionId: versionRow.id,
       softwareId: item.id,

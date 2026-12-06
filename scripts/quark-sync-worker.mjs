@@ -2,41 +2,36 @@
 /**
  * 夸克网盘归档执行器（部署在自建服务器，Node.js 18+，零第三方依赖）
  *
+ * 配置来源：
+ *   1. 本地引导文件 quark-sync-worker.config.json（仅 apiBase + token，两个字段）
+ *   2. 其余全部参数从 API 系统设置数据库读取（GET /api/cron/quark-sync?action=config）
+ *      后台「系统设置 → 夸克归档执行器」修改后立即生效，无需改环境变量或重启（轮询间隔下一轮生效）
+ *
  * 流程：
- *   1. 轮询 API 领取待上传任务（/api/cron/quark-sync）
+ *   1. 轮询 API 领取待上传任务
  *   2. 下载 GitHub Release 安装包，校验 MD5
- *   3. 调用本机夸克 CLI：建 ADMT/版本号 目录 → 上传 → 生成永久公开分享链接
+ *   3. 调用数据库配置的本机夸克 CLI：建目录 → 上传 → 生成永久公开分享链接
  *   4. 回传分享链接与文件 FID，API 写回 downloadLinks.quark
  *
- * 凭证说明：
- *   - 本脚本不接触 GitHub Token，安装包为公开 Release 资产
- *   - 夸克授权由本机 quark-drive.cjs 的本地配置提供，不经过 API
- *
  * 用法：
- *   node scripts/quark-sync-worker.mjs --once     # 只跑一轮
- *   node scripts/quark-sync-worker.mjs            # 常驻轮询
+ *   node scripts/quark-sync-worker.mjs --once
+ *   node scripts/quark-sync-worker.mjs
+ *   node scripts/quark-sync-worker.mjs --config /etc/admt/quark-sync-worker.config.json
  */
 
 import { createHash } from 'node:crypto'
-import { createWriteStream, existsSync, mkdirSync, rmSync, readdirSync } from 'node:fs'
-import { join, resolve, basename } from 'node:path'
+import { createWriteStream, existsSync, mkdirSync, rmSync, readFileSync } from 'node:fs'
+import { join, resolve, basename, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-// ---------- 配置（全部可通过环境变量覆盖）----------
-const CONFIG = {
-  apiBase: (process.env.QUARK_API_BASE || 'https://admin.lacs.cc').replace(/\/$/, ''),
-  cronSecret: process.env.QUARK_CRON_SECRET || process.env.CRON_SECRET || '',
-  cliPath: process.env.QUARK_CLI_PATH || '',
-  rootFid: process.env.QUARK_ROOT_FID || '0',
-  downloadDir: process.env.QUARK_DOWNLOAD_DIR || '/tmp/admt-quark-sync',
-  pollMs: Number(process.env.QUARK_POLL_INTERVAL_MS || 10 * 60 * 1000),
-  shareTitlePrefix: process.env.QUARK_SHARE_TITLE_PREFIX || 'ADMT',
-  sessionInput: process.env.QUARK_SESSION_INPUT || '自动归档 ADMT 安装包',
-}
-
 const RUN_ONCE = process.argv.includes('--once')
+const configArgIndex = process.argv.indexOf('--config')
+const configFile = configArgIndex >= 0
+  ? resolve(process.argv[configArgIndex + 1] || '')
+  : join(dirname(fileURLToPath(import.meta.url)), 'quark-sync-worker.config.json')
 
 function log(...args) {
   console.log(`[${new Date().toISOString()}]`, ...args)
@@ -47,33 +42,79 @@ function failExit(msg) {
   process.exit(1)
 }
 
-if (!CONFIG.cronSecret) failExit('缺少 QUARK_CRON_SECRET（与 API 后台 Cron Secret 一致）')
-if (!CONFIG.cliPath || !existsSync(CONFIG.cliPath)) {
-  failExit('缺少 QUARK_CLI_PATH 或文件不存在（指向服务器上的 quark-drive.cjs）')
+// ---------- 本地引导配置（只有两个字段，其余走数据库）----------
+function loadBootstrap() {
+  if (!existsSync(configFile)) {
+    failExit(`缺少引导文件 ${configFile}。请在后台系统设置「夸克归档执行器」复制配置并保存为该 JSON 文件。`)
+  }
+  let data
+  try {
+    data = JSON.parse(readFileSync(configFile, 'utf8'))
+  } catch (err) {
+    failExit(`引导文件解析失败: ${err.message}`)
+  }
+  const apiBase = String(data.apiBase || '').trim().replace(/\/$/, '')
+  const token = String(data.token || '').trim()
+  if (!apiBase || !token) failExit('引导文件必须包含 apiBase 与 token 两个字段')
+  return { apiBase, token }
 }
-mkdirSync(CONFIG.downloadDir, { recursive: true })
+
+const bootstrap = loadBootstrap()
+const CONFIG = {
+  apiBase: bootstrap.apiBase,
+  token: bootstrap.token,
+  cliPath: '',
+  rootFid: '0',
+  downloadDir: '/tmp/admt-quark-sync',
+  pollIntervalMs: 10 * 60 * 1000,
+  shareTitlePrefix: 'ADMT',
+  sessionInput: '自动归档 ADMT 安装包',
+}
 
 let sessionId = `${Math.floor(Date.now() / 1000)}-${Math.random().toString(36).slice(2, 8)}`
 
 // ---------- API 调用 ----------
-async function apiGetTasks() {
-  const url = `${CONFIG.apiBase}/api/cron/quark-sync?token=${encodeURIComponent(CONFIG.cronSecret)}`
-  const res = await fetch(url, { headers: { Accept: 'application/json' } })
+function apiUrl(action = '') {
+  const params = new URLSearchParams({ token: CONFIG.token })
+  if (action) params.set('action', action)
+  return `${CONFIG.apiBase}/api/cron/quark-sync?${params.toString()}`
+}
+
+async function apiRequest(url, options = {}) {
+  const res = await fetch(url, {
+    headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
+    ...options,
+  })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok || !data.success) throw new Error(data.error || `API 返回 ${res.status}`)
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || `API 返回 ${res.status}`)
+  }
   return data
 }
 
+/** 从数据库配置刷新执行参数（不改本地文件） */
+async function refreshConfig() {
+  const data = await apiRequest(apiUrl('config'))
+  const remote = data.config || {}
+  if (!remote.cliPath) throw new Error('数据库尚未配置夸克 CLI 路径，请在后台系统设置中保存')
+  CONFIG.cliPath = remote.cliPath
+  CONFIG.rootFid = String(remote.rootFid || '0')
+  CONFIG.downloadDir = remote.downloadDir || CONFIG.downloadDir
+  CONFIG.pollIntervalMs = Number(remote.pollIntervalMs) || CONFIG.pollIntervalMs
+  CONFIG.shareTitlePrefix = remote.shareTitlePrefix || CONFIG.shareTitlePrefix
+  CONFIG.sessionInput = remote.sessionInput || CONFIG.sessionInput
+  mkdirSync(CONFIG.downloadDir, { recursive: true })
+}
+
+async function apiGetTasks() {
+  return apiRequest(apiUrl())
+}
+
 async function apiPost(payload) {
-  const url = `${CONFIG.apiBase}/api/cron/quark-sync?token=${encodeURIComponent(CONFIG.cronSecret)}`
-  const res = await fetch(url, {
+  return apiRequest(apiUrl(), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(payload),
   })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok || !data.success) throw new Error(data.error || `API 回执返回 ${res.status}`)
-  return data
 }
 
 // ---------- 夸克 CLI 封装 ----------
@@ -91,7 +132,6 @@ function runCli(args) {
     child.stdout.on('data', (chunk) => {
       const text = chunk.toString()
       stdout += text
-      // 转发进度行，便于观察
       for (const line of text.split('\n')) {
         if (!line.trim()) continue
         try {
@@ -125,7 +165,6 @@ function parseFid(result) {
   return String(fid)
 }
 
-/** 上传后从 list 行提取 fileName -> fid 映射 */
 function parseUploadFids(results) {
   const map = {}
   for (const line of results) {
@@ -182,7 +221,6 @@ async function processTask(task) {
       localFiles.push(await downloadAndVerify(file, tmpDir))
     }
 
-    // 建根目录 ADMT（幂等）与版本子目录
     const rootResult = await runCli([
       'create-folder', '--dir-path', CONFIG.shareTitlePrefix, '--parent-fid', CONFIG.rootFid,
     ])
@@ -193,12 +231,10 @@ async function processTask(task) {
     const versionFid = parseFid(versionResult)
     log(`  网盘目录 FID: ${versionFid}`)
 
-    // 上传全部安装包
     log('  开始上传...')
     const uploadResult = await runCli(['upload', ...localFiles, '--parent-fid', versionFid])
     const fidMap = parseUploadFids(uploadResult._lines || [])
 
-    // 兜底：CLI 未输出逐文件 list 行时，按 fileNames/fids 顺序对应
     if (Object.keys(fidMap).length === 0) {
       const names = uploadResult.data?.fileNames || localFiles.map((p) => basename(p))
       const fids = uploadResult.data?.fids || []
@@ -206,7 +242,6 @@ async function processTask(task) {
     }
     if (Object.keys(fidMap).length === 0) throw new Error('上传后未获取到任何文件 FID')
 
-    // 生成永久公开分享链接
     const allFids = Object.values(fidMap)
     const shareResult = await runCli([
       'share', ...allFids,
@@ -254,13 +289,23 @@ async function runOnce() {
 }
 
 async function main() {
-  log(`启动夸克归档执行器 (API=${CONFIG.apiBase}, CLI=${CONFIG.cliPath})`)
+  log(`启动夸克归档执行器 (API=${CONFIG.apiBase}, 引导文件=${configFile})`)
+  await refreshConfig()
+  log(`数据库配置已加载 (CLI=${CONFIG.cliPath}, 轮询=${Math.round(CONFIG.pollIntervalMs / 60000)} 分钟)`)
   await runOnce()
   if (RUN_ONCE) return
-  log(`常驻模式，每 ${Math.round(CONFIG.pollMs / 60000)} 分钟轮询一次`)
-  setInterval(runOnce, CONFIG.pollMs).unref()
-  // 保持进程存活
-  await new Promise(() => {})
+
+  const scheduleNext = async () => {
+    await new Promise((resolve) => setTimeout(resolve, CONFIG.pollIntervalMs))
+    try {
+      await refreshConfig()
+    } catch (err) {
+      log(`刷新数据库配置失败，沿用上次配置: ${err instanceof Error ? err.message : err}`)
+    }
+    await runOnce()
+    scheduleNext()
+  }
+  scheduleNext()
 }
 
 main().catch((err) => {

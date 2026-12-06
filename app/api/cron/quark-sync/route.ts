@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyCronAuth } from '@/lib/cron-auth'
+import { getQuarkWorkerConfig, getQuarkWorkerToken } from '@/lib/quark-worker-config'
 import {
   listQuarkSyncTasks,
   claimQuarkSyncTask,
@@ -19,11 +20,46 @@ import {
   failQuarkSyncTask,
 } from '@/lib/quark-sync'
 
+/** worker 使用数据库中配置的执行器 Token；其余调度方沿用统一 Cron 鉴权 */
+async function authorizeQuarkRequest(request: NextRequest) {
+  const header = request.headers.get('Authorization')
+  const supplied =
+    (header?.startsWith('Bearer ') ? header.substring(7).trim() : '') ||
+    request.headers.get('X-Cron-Secret')?.trim() ||
+    request.headers.get('X-API-Key')?.trim() ||
+    request.nextUrl.searchParams.get('token')?.trim() ||
+    request.nextUrl.searchParams.get('secret')?.trim() ||
+    request.nextUrl.searchParams.get('key')?.trim() ||
+    ''
+
+  if (supplied) {
+    const workerToken = await getQuarkWorkerToken()
+    if (workerToken && supplied === workerToken) {
+      return { authorized: true as const, authType: 'quark_worker_token' }
+    }
+  }
+  const result = await verifyCronAuth(request)
+  return {
+    authorized: result.authorized,
+    authType: result.authType,
+    error: result.error,
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
-    const auth = await verifyCronAuth(request)
+    const auth = await authorizeQuarkRequest(request)
     if (!auth.authorized) {
       return NextResponse.json({ success: false, error: auth.error, code: 401 }, { status: 401 })
+    }
+
+    // worker 启动时从这里拉取数据库中的执行参数（不含 Token 本身）
+    if (request.nextUrl.searchParams.get('action') === 'config') {
+      return NextResponse.json({
+        success: true,
+        authType: auth.authType,
+        config: await getQuarkWorkerConfig(),
+      })
     }
 
     const result = await listQuarkSyncTasks()
@@ -44,7 +80,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = await verifyCronAuth(request)
+    const auth = await authorizeQuarkRequest(request)
     if (!auth.authorized) {
       return NextResponse.json({ success: false, error: auth.error, code: 401 }, { status: 401 })
     }

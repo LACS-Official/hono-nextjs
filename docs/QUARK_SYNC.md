@@ -16,63 +16,58 @@ Vercel API：写回 downloadLinks.quark
 
 分工原因：夸克授权绑定本机设备、安装包 100MB+ 需要分片上传，Vercel Serverless 既没有本地授权态也扛不住大文件，所以 Vercel 只做调度和状态记录，实际上传放服务器。
 
-## 一、Vercel 端配置
+**配置存放位置**：全部在 hono API 自带数据库 `system_settings` 表（category = `quark_sync`），后台路径「系统设置 → 基础设置 → GitHub 与外部集成 → 夸克归档执行器」。**不再使用任何 `QUARK_*` 环境变量**。
 
-在 Vercel 项目环境变量中添加（后台系统设置里已有的 `CRON_SECRET` / `GITHUB_TOKEN` 会自动同步到运行时）：
+## 一、数据库配置项
 
-| 变量 | 说明 | 示例 |
+| 设置键 | 说明 | 默认值 |
 | --- | --- | --- |
-| `QUARK_SYNC_REPOS` | 需要归档的仓库白名单，逗号分隔；留空则处理全部关联 GitHub 的软件 | `LACS-Official/admt` |
-| `QUARK_SYNC_FOLDER_PREFIX` | 网盘一级目录名，留空用软件名 | `ADMT` |
+| `quark_worker_token` | 执行器请求 API 的身份凭证，后台可一键生成 | 空（必须配置） |
+| `quark_cli_path` | 服务器上 `quark-drive.cjs` 的绝对路径 | 空（必须配置） |
+| `quark_poll_interval_minutes` | 轮询间隔（分钟） | `10` |
+| `quark_root_fid` | 一级目录的父目录 FID，`0` 为网盘根目录 | `0` |
+| `quark_download_dir` | 下载临时目录 | `/tmp/admt-quark-sync` |
+| `quark_share_title_prefix` | 网盘目录与分享标题前缀 | `ADMT` |
+| `quark_sync_repos` | 归档仓库白名单，逗号分隔；留空处理全部 | 空 |
+| `quark_folder_prefix` | 网盘一级目录名；留空用软件名 | 空 |
+| `quark_session_input` | 传给夸克 CLI 的会话描述 | `自动归档 ADMT 安装包` |
 
-新接口：`/api/cron/quark-sync`，鉴权与 `/api/cron/github-sync` 完全一致（Cron Secret / API Key / Vercel Cron / 管理员会话）。
+保存后立即生效：worker 每轮都会重新拉取 `/api/cron/quark-sync?action=config`，轮询间隔在下一轮生效，无需重启进程。
 
-- `GET`：返回待上传任务清单（版本、文件名、下载 URL、MD5、目标目录）
-- `POST`：`action=claim|complete|fail`，服务器执行器回执
+接口鉴权优先级：请求携带的 token 先与数据库里的 `quark_worker_token` 比对；不匹配时再走统一 Cron 鉴权（`CRON_SECRET` / `API_KEY` / Vercel Cron / 管理员会话），因此原有定时任务不受影响。
 
 ## 二、服务器准备
 
 1. Node.js 18+。
-2. 安装夸克网盘 Skill 的 CLI（复制 `quark-drive.cjs` 与 `hash-worker.cjs` 到服务器，例如 `/opt/quark-drive/`）。
+2. 把夸克网盘 Skill 的 `quark-drive.cjs` 与 `hash-worker.cjs` 放到同一目录（例如 `/opt/quark-drive/`）。
 3. 在服务器上**单独完成夸克授权**（授权绑定设备，不能复用本机凭证）：
 
    ```bash
    node /opt/quark-drive/quark-drive.cjs login
-   ```
-
-   按提示在浏览器完成授权。授权状态保存在服务器本地，API 端不接触任何夸克凭证。
-
-4. 验证授权：
-
-   ```bash
    node /opt/quark-drive/quark-drive.cjs get-user-info
    ```
 
-## 三、执行器配置与运行
+4. 把 `scripts/quark-sync-worker.mjs` 放到服务器。
+5. 在后台保存上面的数据库配置，点「复制执行器配置」，把得到的 JSON 保存为脚本同目录的 `quark-sync-worker.config.json`：
 
-仓库脚本：`scripts/quark-sync-worker.mjs`（零第三方依赖）。
+   ```json
+   {
+     "apiBase": "https://你的API域名",
+     "token": "lacs_quark_..."
+   }
+   ```
 
-环境变量：
+   这个文件只有两个字段（用于启动时找到 API 并鉴权），其余参数全部从数据库读取。可用 `--config /path/to/config.json` 指定其他位置。
 
-| 变量 | 必填 | 说明 | 默认值 |
-| --- | --- | --- | --- |
-| `QUARK_API_BASE` | 否 | API 站点根地址 | `https://admin.lacs.cc` |
-| `QUARK_CRON_SECRET` | 是 | 与 API 的 Cron Secret 一致 | — |
-| `QUARK_CLI_PATH` | 是 | 服务器上 `quark-drive.cjs` 绝对路径 | — |
-| `QUARK_ROOT_FID` | 否 | 一级目录的父目录 FID，`0` 表示网盘根目录 | `0` |
-| `QUARK_DOWNLOAD_DIR` | 否 | 下载临时目录 | `/tmp/admt-quark-sync` |
-| `QUARK_POLL_INTERVAL_MS` | 否 | 轮询间隔（毫秒） | `600000`（10 分钟） |
-| `QUARK_SHARE_TITLE_PREFIX` | 否 | 网盘目录与分享标题前缀 | `ADMT` |
+## 三、运行与常驻
 
 试运行一次：
 
 ```bash
-QUARK_CRON_SECRET=xxx \
-QUARK_CLI_PATH=/opt/quark-drive/quark-drive.cjs \
 node scripts/quark-sync-worker.mjs --once
 ```
 
-常驻运行（systemd 示例）：
+常驻运行（systemd 示例，无需任何环境变量）：
 
 ```ini
 [Unit]
@@ -82,8 +77,6 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=/opt/hono-nextjs
-Environment=QUARK_CRON_SECRET=xxx
-Environment=QUARK_CLI_PATH=/opt/quark-drive/quark-drive.cjs
 ExecStart=/usr/bin/node scripts/quark-sync-worker.mjs
 Restart=always
 RestartSec=30
@@ -92,7 +85,7 @@ RestartSec=30
 WantedBy=multi-user.target
 ```
 
-也可用 crontab 每 10 分钟跑一次 `--once`。
+也可用 crontab 每 10 分钟跑一次 `node scripts/quark-sync-worker.mjs --once`。
 
 ## 四、目录与分享规则
 
@@ -107,3 +100,7 @@ WantedBy=multi-user.target
 - 领取后 30 分钟未完成视为僵尸任务，可重新领取。
 - 同一版本最多重试 5 次，超过后跳过并在任务列表里给出提示。
 - 已成功归档的版本不会重复上传。
+
+## 六、从旧环境变量方式迁移
+
+旧版设置过的 `QUARK_API_BASE`、`QUARK_CRON_SECRET`、`QUARK_CLI_PATH` 等环境变量已全部忽略。把值填到后台对应配置项，生成 `quark_worker_token`，复制引导 JSON 到服务器即可。若数据库未配置 `quark_worker_token`，仍可用原 `CRON_SECRET` 作为兜底鉴权。

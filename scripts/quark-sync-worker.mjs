@@ -229,6 +229,30 @@ async function resolveTargetFid(targetFolder, taskDir) {
   return parentFid
 }
 
+/**
+ * 在 parentFid 下查找名为 name 的目录；存在则复用 FID（幂等），不存在才创建。
+ * 直接 create-folder 遇到同名目录会报错或建出 "xxx (1)"，重跑/断点续传必须先查。
+ */
+async function findOrCreateFolder(parentFid, name, taskDir) {
+  const args = ['browse', '--parent-fid', parentFid, '--all']
+  if (taskDir) args.push('--task-dir', taskDir)
+  const result = await runCli(args)
+  let list = result?.data?.file_list || []
+  if (!list.length && result?.data?.file_path && existsSync(result.data.file_path)) {
+    list = readFileSync(result.data.file_path, 'utf8')
+      .split('\n').filter((l) => l.trim())
+      .map((l) => { try { return JSON.parse(l) } catch { return null } })
+      .filter(Boolean)
+  }
+  const existing = list.find((x) => x.filename === name && (x.dir || x.file_type === '0' || x.category === 0))
+  if (existing) {
+    log(`  目录已存在，复用: ${name}`)
+    return String(existing.fid)
+  }
+  const versionResult = await runCli(['create-folder', '--dir-path', name, '--parent-fid', parentFid])
+  return parseFid(versionResult)
+}
+
 function parseUploadFids(results) {
   const map = {}
   for (const line of results) {
@@ -314,10 +338,7 @@ async function processTask(task) {
     if (CONFIG.targetFolder) {
       const parentFid = await resolveTargetFid(CONFIG.targetFolder, tmpDir)
       folderPath = `${CONFIG.targetFolder}/${task.version}`
-      const versionResult = await runCli([
-        'create-folder', '--dir-path', task.version, '--parent-fid', parentFid,
-      ])
-      versionFid = parseFid(versionResult)
+      versionFid = await findOrCreateFolder(parentFid, task.version, tmpDir)
     } else {
       folderPath = `${CONFIG.shareTitlePrefix}/${task.version}`
       const versionResult = await runCli(['create-folder', '--dir-path', folderPath])

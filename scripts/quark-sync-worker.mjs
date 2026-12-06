@@ -235,9 +235,11 @@ async function processTask(task) {
       localFiles.push(await downloadAndVerify(file, tmpDir))
     }
 
-    const rootResult = await runCli([
-      'create-folder', '--dir-path', CONFIG.shareTitlePrefix, '--parent-fid', CONFIG.rootFid,
-    ])
+    // rootFid 为 0/空时省略 --parent-fid：夸克 API 对根目录直接建文件夹会返回
+    // 12005 文件无权限，省略后 CLI 会在默认目录（来自：WorkBuddy）下创建。
+    const rootArgs = ['create-folder', '--dir-path', CONFIG.shareTitlePrefix]
+    if (CONFIG.rootFid && CONFIG.rootFid !== '0') rootArgs.push('--parent-fid', CONFIG.rootFid)
+    const rootResult = await runCli(rootArgs)
     const rootFid = parseFid(rootResult)
     const versionResult = await runCli([
       'create-folder', '--dir-path', task.version, '--parent-fid', rootFid,

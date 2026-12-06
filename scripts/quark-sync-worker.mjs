@@ -152,13 +152,20 @@ function runCli(args) {
     child.stderr.on('data', (chunk) => { stderr += chunk.toString() })
     child.on('error', reject)
     child.on('close', (code) => {
-      if (code !== 0) return reject(new Error(`CLI 退出码 ${code}: ${stderr.slice(-500)}`))
+      // CLI 的错误 JSON 走 stdout（type=result, code!=0），并非 stderr；
+      // 这里统一解析，避免把真实报错吞成空字符串。
       const lines = stdout.split('\n').filter((l) => l.trim().startsWith('{'))
       const results = []
       for (const line of lines) {
         try { results.push(JSON.parse(line)) } catch { /* skip */ }
       }
       const final = [...results].reverse().find((o) => o.type === 'result')
+      if (code !== 0) {
+        const detail = final?.msg
+          ? `${final.msg} (code=${final.code})`
+          : (stderr.trim() || stdout.trim().slice(-500) || '无错误输出')
+        return reject(new Error(`CLI 退出码 ${code}: ${detail}`))
+      }
       if (!final) return reject(new Error(`CLI 未返回结果: ${stdout.slice(-500)}`))
       if (final.code !== 0) return reject(new Error(`${final.msg || 'CLI 失败'} (code=${final.code})`))
       resolve({ ...final, _lines: results })

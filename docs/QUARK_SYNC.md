@@ -27,12 +27,15 @@ Vercel API：写回 downloadLinks.quark
 | `quark_poll_interval_minutes` | 轮询间隔（分钟） | `10` |
 | `quark_root_fid` | 一级目录的父目录 FID，`0` 为网盘根目录 | `0` |
 | `quark_download_dir` | 下载临时目录 | `/tmp/admt-quark-sync` |
-| `quark_share_title_prefix` | 网盘目录与分享标题前缀 | `ADMT` |
+| `quark_share_title_prefix` | 分享标题前缀，以及未配置目标目录时的网盘一级目录名 | `ADMT` |
+| `quark_target_folder` | **归档目标目录**（从网盘根目录算起，用 `/` 分隔，例如 `领创工作室分享/玩机管家`）；版本目录自动建在其下。留空则退回 `<share_title_prefix>/<版本>` 放在默认目录 | 空 |
 | `quark_sync_repos` | 归档仓库白名单，逗号分隔；留空处理全部 | 空 |
-| `quark_folder_prefix` | 网盘一级目录名；留空用软件名 | 空 |
+| `quark_folder_prefix` | 任务清单里的一级目录名；留空用软件名 | 空 |
 | `quark_session_input` | 传给夸克 CLI 的会话描述 | `自动归档 ADMT 安装包` |
 
 保存后立即生效：worker 每轮都会重新拉取 `/api/cron/quark-sync?action=config`，轮询间隔在下一轮生效，无需重启进程。
+
+**关于归档目标目录**：夸克 FID 是动态加密串（每次查询都不同，不能写死），worker 每轮用 `browse` 从根目录逐级解析 `quark_target_folder` 的 FID，再在其下创建 `<版本>` 目录。注意夸克 API 对以 `--parent-fid 0`（根目录）直接建文件夹会返回 `12005 文件无权限`，因此目标目录必须已存在（先在网盘里手动建好路径），worker 只在其中建版本子目录。当前已配置为 `领创工作室分享/玩机管家`。
 
 接口鉴权优先级：请求携带的 token 先与数据库里的 `quark_worker_token` 比对；不匹配时再走统一 Cron 鉴权（`CRON_SECRET` / `API_KEY` / Vercel Cron / 管理员会话），因此原有定时任务不受影响。
 

@@ -26,6 +26,7 @@ export const QUARK_KEYS = {
   pollMinutes: 'quark_poll_interval_minutes',
   shareTitlePrefix: 'quark_share_title_prefix',
   sessionInput: 'quark_session_input',
+  targetFolder: 'quark_target_folder',
   workerToken: 'quark_worker_token',
 } as const
 
@@ -38,6 +39,8 @@ export const QUARK_DEFAULTS: Record<string, string> = {
   [QUARK_KEYS.pollMinutes]: '10',
   [QUARK_KEYS.shareTitlePrefix]: 'ADMT',
   [QUARK_KEYS.sessionInput]: '自动归档 ADMT 安装包',
+  // 归档目标目录：以 / 分隔的网盘路径（从根目录算起）。留空时退回 shareTitlePrefix/版本。
+  [QUARK_KEYS.targetFolder]: '',
   [QUARK_KEYS.workerToken]: '',
 }
 
@@ -87,6 +90,7 @@ export async function getQuarkWorkerConfig() {
     pollIntervalMs: pollMinutes * 60 * 1000,
     shareTitlePrefix: settings[QUARK_KEYS.shareTitlePrefix] || 'ADMT',
     sessionInput: settings[QUARK_KEYS.sessionInput] || QUARK_DEFAULTS[QUARK_KEYS.sessionInput],
+    targetFolder: (settings[QUARK_KEYS.targetFolder] || '').trim(),
   }
 }
 

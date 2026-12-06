@@ -59,7 +59,7 @@ function loadBootstrap() {
   const token = String(data.token || '').trim()
   if (!apiBase || !token) failExit('引导文件必须包含 apiBase 与 token 两个字段')
   const overrides = {}
-  for (const key of ['cliPath', 'downloadDir', 'rootFid', 'shareTitlePrefix', 'sessionInput', 'pollIntervalMs']) {
+  for (const key of ['cliPath', 'downloadDir', 'rootFid', 'shareTitlePrefix', 'sessionInput', 'pollIntervalMs', 'targetFolder']) {
     if (data[key] !== undefined && data[key] !== null && data[key] !== '') overrides[key] = data[key]
   }
   return { apiBase, token, overrides }
@@ -75,6 +75,7 @@ const CONFIG = {
   pollIntervalMs: 10 * 60 * 1000,
   shareTitlePrefix: 'ADMT',
   sessionInput: '自动归档 ADMT 安装包',
+  targetFolder: '',
   localOverrides: bootstrap.overrides,
 }
 
@@ -110,6 +111,7 @@ async function refreshConfig() {
   CONFIG.pollIntervalMs = Number(remote.pollIntervalMs) || CONFIG.pollIntervalMs
   CONFIG.shareTitlePrefix = remote.shareTitlePrefix || CONFIG.shareTitlePrefix
   CONFIG.sessionInput = remote.sessionInput || CONFIG.sessionInput
+  CONFIG.targetFolder = String(remote.targetFolder || '').trim()
 
   // 本地引导文件里的可选项优先（Windows 本机部署用本机 CLI 路径与缓存目录覆盖数据库值）
   const ov = CONFIG.localOverrides || {}
@@ -119,6 +121,7 @@ async function refreshConfig() {
   if (ov.shareTitlePrefix) CONFIG.shareTitlePrefix = String(ov.shareTitlePrefix)
   if (ov.sessionInput) CONFIG.sessionInput = String(ov.sessionInput)
   if (ov.pollIntervalMs) CONFIG.pollIntervalMs = Number(ov.pollIntervalMs) || CONFIG.pollIntervalMs
+  if (ov.targetFolder !== undefined) CONFIG.targetFolder = String(ov.targetFolder).trim()
 
   if (!CONFIG.cliPath) throw new Error('未配置夸克 CLI 路径：请在后台保存，或在引导文件里加 cliPath')
   mkdirSync(CONFIG.downloadDir, { recursive: true })
@@ -197,6 +200,35 @@ function parseFid(result) {
   return String(fid)
 }
 
+/**
+ * 逐级解析网盘目录路径的 FID（FID 是动态加密串，每次查询都不同，必须现场解析）。
+ * targetFolder 形如 "领创工作室分享/玩机管家"，从根目录 0 开始逐段 browse 匹配。
+ */
+async function resolveTargetFid(targetFolder, taskDir) {
+  const segments = String(targetFolder).split('/').map((s) => s.trim()).filter(Boolean)
+  if (taskDir) mkdirSync(taskDir, { recursive: true })
+  let parentFid = '0'
+  for (const seg of segments) {
+    const args = ['browse', '--parent-fid', parentFid, '--all']
+    if (taskDir) args.push('--task-dir', taskDir)
+    const result = await runCli(args)
+
+    // 带 --task-dir 时，CLI 把完整结果写进 JSONL，result 行只有 file_path；
+    // 不带时 result 行自带 file_list。两种都兼容。
+    let list = result?.data?.file_list || []
+    if (!list.length && result?.data?.file_path && existsSync(result.data.file_path)) {
+      list = readFileSync(result.data.file_path, 'utf8')
+        .split('\n').filter((l) => l.trim())
+        .map((l) => { try { return JSON.parse(l) } catch { return null } })
+        .filter(Boolean)
+    }
+    const match = list.find((x) => x.filename === seg)
+    if (!match) throw new Error(`归档目标目录不存在: "${seg}"（完整路径: ${targetFolder}）`)
+    parentFid = String(match.fid)
+  }
+  return parentFid
+}
+
 function parseUploadFids(results) {
   const map = {}
   for (const line of results) {
@@ -272,12 +304,25 @@ async function processTask(task) {
       localFiles.push(await downloadAndVerify(file, tmpDir))
     }
 
-    // 用 dir-path 一次建好多级目录（如 "ADMT/1.5.7"），全程省略 --parent-fid。
-    // 夸克 API 对 --parent-fid 0/根目录建文件夹会返回 12005 文件无权限；
-    // 省略后 CLI 在默认目录（来自：WorkBuddy）下按路径创建，返回最后一级 FID。
-    const folderPath = `${CONFIG.shareTitlePrefix}/${task.version}`
-    const versionResult = await runCli(['create-folder', '--dir-path', folderPath])
-    const versionFid = parseFid(versionResult)
+    // 归档目录优先级：
+    // 1) 配置了 targetFolder（如 "领创工作室分享/玩机管家"）→ 现场逐级解析 FID，
+    //    用真实父 FID 在其下建 <版本> 目录（FID 动态加密，不能写死）。
+    // 2) 未配置 → 沿用旧行为：dir-path "ADMT/<版本>"，省略 parent-fid 在默认目录创建。
+    //    注意夸克 API 对 --parent-fid 0/根目录建文件夹会返回 12005 文件无权限。
+    let folderPath
+    let versionFid
+    if (CONFIG.targetFolder) {
+      const parentFid = await resolveTargetFid(CONFIG.targetFolder, tmpDir)
+      folderPath = `${CONFIG.targetFolder}/${task.version}`
+      const versionResult = await runCli([
+        'create-folder', '--dir-path', task.version, '--parent-fid', parentFid,
+      ])
+      versionFid = parseFid(versionResult)
+    } else {
+      folderPath = `${CONFIG.shareTitlePrefix}/${task.version}`
+      const versionResult = await runCli(['create-folder', '--dir-path', folderPath])
+      versionFid = parseFid(versionResult)
+    }
     log(`  网盘目录 FID: ${versionFid} (${folderPath})`)
 
     log('  开始上传...')

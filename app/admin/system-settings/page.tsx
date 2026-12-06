@@ -187,6 +187,7 @@ interface AppConfigState {
   quarkDownloadDir: string
   quarkPollMinutes: string
   quarkShareTitlePrefix: string
+  quarkTargetFolder: string
   quarkSyncRepos: string
   quarkFolderPrefix: string
 
@@ -243,6 +244,7 @@ const defaultAppConfig: AppConfigState = {
   quarkDownloadDir: '/tmp/admt-quark-sync',
   quarkPollMinutes: '10',
   quarkShareTitlePrefix: 'ADMT',
+  quarkTargetFolder: '',
   quarkSyncRepos: '',
   quarkFolderPrefix: '',
 
@@ -1122,6 +1124,9 @@ export default function SystemSettingsPage() {
             break
           case 'quark_share_title_prefix':
             next.quarkShareTitlePrefix = s.value || 'ADMT'
+            break
+          case 'quark_target_folder':
+            next.quarkTargetFolder = s.value || ''
             break
           case 'quark_sync_repos':
             next.quarkSyncRepos = s.value || ''
@@ -2217,6 +2222,29 @@ export default function SystemSettingsPage() {
                           onClick={() => persistSettingItem('quark_folder_prefix', appConfig.quarkFolderPrefix, 'quark_sync', '夸克网盘一级目录名', 'string')}
                           disabled={savingKey === 'quark_folder_prefix'}
                         >保存</Button>
+                      </div>
+                    </div>
+                    <div className="space-y-1 col-span-2">
+                      <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                        归档目标目录（从根目录算起，用 / 分隔；留空则用「分享标题前缀/版本号」放在默认目录）
+                      </div>
+                      <div className="flex gap-1.5">
+                        <Input
+                          value={appConfig.quarkTargetFolder}
+                          onChange={(e) => setAppConfig(prev => ({ ...prev, quarkTargetFolder: e.target.value }))}
+                          placeholder="领创工作室分享/玩机管家"
+                          className="h-8 rounded-lg text-xs font-mono flex-1"
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-lg text-xs px-2"
+                          onClick={() => persistSettingItem('quark_target_folder', appConfig.quarkTargetFolder, 'quark_sync', '夸克归档目标目录', 'string')}
+                          disabled={savingKey === 'quark_target_folder'}
+                        >保存</Button>
+                      </div>
+                      <div className="text-[10px] text-[#8e8e93] dark:text-[#8e8e93]">
+                        版本目录会自动建在该路径下，例如填「领创工作室分享/玩机管家」→ 安装包存到 .../玩机管家/1.5.7
                       </div>
                     </div>
                   </div>

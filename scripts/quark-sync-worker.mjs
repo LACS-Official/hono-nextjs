@@ -126,7 +126,14 @@ function runCli(args) {
       '--session-input', CONFIG.sessionInput,
       '--session-id', sessionId,
     ]
-    const child = spawn(process.execPath, fullArgs, { stdio: ['ignore', 'pipe', 'pipe'] })
+    // 夸克 CLI 只允许在 Agent 运行环境启动；在 CLI 同目录标记 WorkBuddy 运行时，
+    // 授权文件也落在这里，与服务器上手动 login 使用同一路径。
+    const runtimeDir = join(dirname(CONFIG.cliPath), '.workbuddy')
+    mkdirSync(runtimeDir, { recursive: true })
+    const child = spawn(process.execPath, fullArgs, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, WORKBUDDY_CONFIG_DIR: runtimeDir },
+    })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk) => {

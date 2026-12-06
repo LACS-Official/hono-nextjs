@@ -40,11 +40,11 @@ Vercel API：写回 downloadLinks.quark
 
 1. Node.js 18+。
 2. 把夸克网盘 Skill 的 `quark-drive.cjs` 与 `hash-worker.cjs` 放到同一目录（例如 `/opt/quark-drive/`）。
-3. 在服务器上**单独完成夸克授权**（授权绑定设备，不能复用本机凭证）：
+3. 在服务器上**单独完成夸克授权**（授权绑定设备，不能复用本机凭证）。夸克 CLI 只允许在 Agent 环境运行，裸 shell 需要显式声明 WorkBuddy 运行时目录；worker 内部会自动注入同一变量，这里手动登录要带上：
 
    ```bash
-   node /opt/quark-drive/quark-drive.cjs login
-   node /opt/quark-drive/quark-drive.cjs get-user-info
+   WORKBUDDY_CONFIG_DIR=/opt/quark-drive/.workbuddy node /opt/quark-drive/quark-drive.cjs login
+   WORKBUDDY_CONFIG_DIR=/opt/quark-drive/.workbuddy node /opt/quark-drive/quark-drive.cjs get-user-info
    ```
 
 4. 把 `scripts/quark-sync-worker.mjs` 放到服务器。

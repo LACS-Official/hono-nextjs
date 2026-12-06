@@ -190,30 +190,49 @@ function parseUploadFids(results) {
 }
 
 // ---------- 下载与 MD5 ----------
-async function downloadAndVerify(file, destDir) {
-  const dest = join(destDir, basename(file.name))
-  log(`  下载 ${file.name} (${(file.size / 1048576).toFixed(1)} MB)`)
-  const res = await fetch(file.downloadUrl, { redirect: 'follow' })
-  if (!res.ok || !res.body) throw new Error(`下载失败 ${file.name}: HTTP ${res.status}`)
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-  const hash = createHash('md5')
-  await pipeline(
-    Readable.fromWeb(res.body),
-    async function* (source) {
-      for await (const chunk of source) {
-        hash.update(chunk)
-        yield chunk
+async function downloadAndVerify(file, destDir, attempts = 3) {
+  const dest = join(destDir, basename(file.name))
+  let lastError
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      log(`  下载 ${file.name} (${(file.size / 1048576).toFixed(1)} MB)${attempt > 1 ? ` [重试 ${attempt}/${attempts}]` : ''}`)
+      // 服务器到 GitHub 偶发连接卡死，加 60s 超时避免无限挂起。
+      const res = await fetch(file.downloadUrl, {
+        redirect: 'follow',
+        signal: AbortSignal.timeout(60_000),
+      })
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`)
+
+      const hash = createHash('md5')
+      await pipeline(
+        Readable.fromWeb(res.body),
+        async function* (source) {
+          for await (const chunk of source) {
+            hash.update(chunk)
+            yield chunk
+          }
+        },
+        createWriteStream(dest)
+      )
+      const md5 = hash.digest('hex')
+      if (file.md5 && md5 !== file.md5.toLowerCase()) {
+        throw new Error(`MD5 不符: 期望 ${file.md5}, 实际 ${md5}`)
       }
-    },
-    createWriteStream(dest)
-  )
-  const md5 = hash.digest('hex')
-  if (file.md5 && md5 !== file.md5.toLowerCase()) {
-    rmSync(dest, { force: true })
-    throw new Error(`MD5 校验失败 ${file.name}: 期望 ${file.md5}, 实际 ${md5}`)
+      log(`  MD5 通过 ${file.name}`)
+      return dest
+    } catch (err) {
+      lastError = err
+      rmSync(dest, { force: true })
+      if (attempt < attempts) {
+        const wait = attempt * 3000
+        log(`  下载失败 (${err instanceof Error ? err.message : err})，${wait / 1000}s 后重试`)
+        await sleep(wait)
+      }
+    }
   }
-  log(`  MD5 通过 ${file.name}`)
-  return dest
+  throw new Error(`下载失败 ${file.name}: ${lastError instanceof Error ? lastError.message : lastError}`)
 }
 
 // ---------- 单个任务处理 ----------

@@ -101,6 +101,36 @@ WantedBy=multi-user.target
 - 同一版本最多重试 5 次，超过后跳过并在任务列表里给出提示。
 - 已成功归档的版本不会重复上传。
 
-## 六、从旧环境变量方式迁移
+## 六、Windows 本机部署（实测可用）
+
+服务器到 GitHub 下载不稳定时，可直接把执行器跑在 Windows 本机（夸克 CLI 已在本机授权，环境检测天然通过）。
+
+1. 引导文件 `scripts/quark-sync-worker.config.json` 在标准两字段之外，可加**本地覆盖字段**（优先于数据库值，不影响其他机器）：
+
+   ```json
+   {
+     "apiBase": "https://你的API域名",
+     "token": "lacs_quark_...",
+     "cliPath": "C:/Users/<你>/.../quarkclouddrive/scripts/quark-drive.cjs",
+     "downloadDir": "C:/Users/<你>/AppData/Local/Temp/admt-quark-sync"
+   }
+   ```
+
+   token 可从后台「复制执行器配置」获取，无需明文写进代码；该文件被 `.gitignore` 忽略，不会入库。
+
+2. 试运行：`node scripts/quark-sync-worker.mjs --once`（本机下载 GitHub 安装包通常比海外服务器快且稳）。
+
+3. 后台常驻（双击即可，隐藏窗口，日志写入 `scripts/quark-worker.log`）：
+   - `scripts/quark-worker-start.vbs`：启动
+   - `scripts/quark-worker-stop.vbs`：停止
+   - `scripts/quark-worker-autostart.vbs`：安装/移除开机自启（在「启动」文件夹放快捷方式）
+
+   三者用系统 node（`C:\Program Files\nodejs\node.exe`，v18+）。
+
+**已修复的坑**：夸克 API 对 `--parent-fid 0`（根目录）直接建文件夹会返回 `12005 文件无权限`。worker 现在用 `create-folder --dir-path "ADMT/<版本>"` 一次建好多级目录，全程省略 parent-fid，CLI 会在默认目录「来自：WorkBuddy」下创建。手动排查时不要用 `--parent-fid 0` 测。
+
+**错误排查**：夸克 CLI 的错误 JSON 走 stdout 而非 stderr，worker 已修正为从 stdout 的 `type=result` 行提取 `msg`，失败日志能直接看到真实原因。
+
+## 七、从旧环境变量方式迁移
 
 旧版设置过的 `QUARK_API_BASE`、`QUARK_CRON_SECRET`、`QUARK_CLI_PATH` 等环境变量已全部忽略。把值填到后台对应配置项，生成 `quark_worker_token`，复制引导 JSON 到服务器即可。若数据库未配置 `quark_worker_token`，仍可用原 `CRON_SECRET` 作为兜底鉴权。

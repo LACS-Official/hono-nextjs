@@ -170,6 +170,9 @@ interface AppConfigState {
   apiKeyExpirationHours: string
   jwtExpirationHours: string
 
+  // MCP 服务（本地 Agent 接入）总开关
+  mcpEnabled: boolean
+
   allowedOrigins: string[]
 
   // 1Panel 安全入口与登录防护
@@ -232,6 +235,8 @@ const defaultAppConfig: AppConfigState = {
   enableRequestSignature: false,
   apiKeyExpirationHours: '24',
   jwtExpirationHours: '24',
+
+  mcpEnabled: true,
 
   allowedOrigins: ['https://admin.lacs.cc', 'http://localhost:29351', 'http://localhost:3000'],
 
@@ -320,6 +325,7 @@ export default function SystemSettingsPage() {
   const [triggeringSync, setTriggeringSync] = useState(false)
   const [copiedCommand, setCopiedCommand] = useState(false)
   const [copiedSecret, setCopiedSecret] = useState(false)
+  const [copiedMcpConfig, setCopiedMcpConfig] = useState(false)
   const [testingCronSecret, setTestingCronSecret] = useState(false)
   const [currentOrigin, setCurrentOrigin] = useState('')
 
@@ -1056,6 +1062,10 @@ export default function SystemSettingsPage() {
             break
           case 'jwt_expiration_hours':
             next.jwtExpirationHours = s.value || '24'
+            break
+          case 'mcp_enabled':
+            // 与后端 toggle.ts 语义一致：只有显式 'false' 才算关闭
+            next.mcpEnabled = s.value !== 'false'
             break
           case 'allowed_origins':
             try {
@@ -1919,6 +1929,115 @@ export default function SystemSettingsPage() {
                         <span className="font-mono">备用恢复码可用: {twoFactorStatus.backupCodesCount} / 8</span>
                       </div>
                     )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 卡片 2.5: MCP 服务（本地 Agent 接入） */}
+            <Card className="rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-sm">
+              <CardHeader className="pb-3 border-b border-black/[0.05] dark:border-white/[0.06]">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                    <Terminal className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      MCP 服务（本地 Agent 接入）
+                    </CardTitle>
+                    <CardDescription className="text-xs text-[#6e6e73] dark:text-[#a1a1a6]">
+                      开启后本地 AI Agent 可通过 MCP 查询与管理公告、版本、软件信息等数据；关闭后端点拒绝所有请求
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0 divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+                {/* 总开关 */}
+                <div className="flex items-center justify-between p-4">
+                  <div className="space-y-0.5 pr-4">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">启用 MCP 端点</div>
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                      总开关存于系统配置（mcp_enabled），关闭后 <code className="px-1 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-[10px]">/api/mcp</code> 立即返回 503（30 秒内全实例生效）
+                    </div>
+                  </div>
+                  <Switch
+                    checked={appConfig.mcpEnabled}
+                    onCheckedChange={(val) => {
+                      setAppConfig(prev => ({ ...prev, mcpEnabled: val }))
+                      persistSettingItem('mcp_enabled', String(val), 'security', 'MCP 服务开关', 'boolean')
+                    }}
+                  />
+                </div>
+
+                {/* 访问密钥说明 */}
+                <div className="p-4 space-y-2">
+                  <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5">
+                    <KeyRound className="h-3.5 w-3.5 text-blue-500" />
+                    访问密钥（服务端环境变量）
+                  </div>
+                  <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
+                    需在环境变量配置 <code className="px-1 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-[10px]">MCP_READ_KEY</code>（只读）
+                    与 <code className="px-1 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-[10px]">MCP_WRITE_KEY</code>（读写 + 写工具），
+                    多个 Key 用英文逗号分隔即可轮换。未配置读 Key 时端点保持关闭（fail-closed），写工具还需一次性确认令牌。
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Badge variant="secondary" className="bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] border-0">读 Key：查询软件 / 版本 / 公告 / 统计</Badge>
+                    <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] border-0">写 Key：公告与版本增删改 / 生成卡密 / 处理崩溃</Badge>
+                  </div>
+                </div>
+
+                {/* 本地 Agent 接入配置 */}
+                <div className="p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5">
+                      <Terminal className="h-3.5 w-3.5 text-blue-500" />
+                      本地 Agent 接入配置
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const snippet = `{
+  "mcpServers": {
+    "lacs-admin": {
+      "url": "${currentOrigin || 'https://api-g.lacs.cc'}/api/mcp",
+      "headers": { "Authorization": "Bearer <MCP_READ_KEY 或 MCP_WRITE_KEY>" }
+    }
+  }
+}`
+                        navigator.clipboard.writeText(snippet)
+                        setCopiedMcpConfig(true)
+                        setTimeout(() => setCopiedMcpConfig(false), 2000)
+                        toast({ title: "接入配置已复制", description: "粘贴到 Cursor / Claude Desktop 等 Agent 的 MCP 配置中" })
+                      }}
+                      className="h-6 rounded-md text-[11px] px-2"
+                    >
+                      {copiedMcpConfig ? (
+                        <>
+                          <Check className="mr-1 h-3 w-3 text-emerald-500" />
+                          已复制
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="mr-1 h-3 w-3" />
+                          复制配置
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <div className="font-mono text-[11px] text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.02] dark:bg-white/[0.04] px-2.5 py-2 rounded-lg border border-black/[0.04] dark:border-white/[0.06] select-all overflow-x-auto">
+{`{
+  "mcpServers": {
+    "lacs-admin": {
+      "url": "${currentOrigin || 'https://api-g.lacs.cc'}/api/mcp",
+      "headers": { "Authorization": "Bearer <MCP_READ_KEY 或 MCP_WRITE_KEY>" }
+    }
+  }
+}`}
+                  </div>
+                  <div className="text-[10px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
+                    Cursor / Claude Desktop / Windsurf 等支持 MCP Streamable HTTP 的 Agent 均可接入。
+                    写操作需使用写权限 Key，并先调用 <code className="px-1 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-[10px]">lacs_request_confirmation</code> 申请一次性确认令牌。
                   </div>
                 </div>
               </CardContent>

@@ -6,15 +6,14 @@
  *     "mcpServers": {
  *       "lacs-admin": {
  *         "url": "https://<你的域名>/api/mcp",
- *         "headers": { "Authorization": "Bearer <MCP_READ_KEY>" }
+ *         "headers": { "Authorization": "Bearer <管理面板生成的 Key>" }
  *       }
  *     }
  *   }
  *
  * 安全要点见 lib/mcp/security.ts；写工具还必须先调用 lacs_request_confirmation。
- * 未配置 MCP_READ_KEY 时端点返回 503（fail-closed），不会退回匿名或复用 API_KEY。
- * 管理面板「系统设置 → MCP 服务」的总开关存于 system_settings（key=mcp_enabled），
- * 关闭后端点同样返回 503（见 lib/mcp/toggle.ts）。
+ * 访问密钥与总开关都存数据库（system_settings），在管理面板「系统设置 → MCP 服务」配置。
+ * 未配置任何 Key 或总开关关闭时端点返回 503（fail-closed），不会退回匿名或复用 API_KEY。
  */
 
 import { NextRequest } from 'next/server'
@@ -33,11 +32,9 @@ import {
   extractApiKey,
   fingerprint,
   isIpAllowed,
-  isMcpEnabled,
-  readKeys,
-  writeKeys,
+  keyMatches,
 } from '@/lib/mcp/security'
-import { isMcpSwitchEnabled } from '@/lib/mcp/toggle'
+import { getMcpRuntimeConfig } from '@/lib/mcp/toggle'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -121,20 +118,20 @@ export async function POST(request: NextRequest) {
   const ip = clientIp(request)
   const ua = request.headers.get('user-agent') || 'unknown'
 
-  if (!isMcpEnabled()) {
-    audit({ action: 'rejected', error: 'MCP_READ_KEY 未配置', ip, ua })
-    return respond(
-      request,
-      jsonRpcError(null, -32000, 'MCP 端点未启用：服务端未配置 MCP_READ_KEY'),
-      503
-    )
-  }
-
-  if (!(await isMcpSwitchEnabled())) {
+  const config = await getMcpRuntimeConfig()
+  if (!config.switchEnabled) {
     audit({ action: 'rejected', error: '管理面板已关闭 MCP 开关', ip, ua })
     return respond(
       request,
       jsonRpcError(null, -32000, 'MCP 端点已在管理面板关闭（系统设置 → MCP 服务）'),
+      503
+    )
+  }
+  if (config.readKeys.length === 0 && config.writeKeys.length === 0) {
+    audit({ action: 'rejected', error: '管理面板未配置 MCP 访问 Key', ip, ua })
+    return respond(
+      request,
+      jsonRpcError(null, -32000, 'MCP 端点未启用：请先在管理面板「MCP 服务」生成访问 Key'),
       503
     )
   }
@@ -148,15 +145,15 @@ export async function POST(request: NextRequest) {
   const keyId = apiKey ? fingerprint(apiKey) : undefined
   let scope: 'read' | 'write' | null = null
   if (apiKey) {
-    if (writeKeys().includes(apiKey)) scope = 'write'
-    else if (readKeys().includes(apiKey)) scope = 'read'
+    if (keyMatches(apiKey, config.writeKeys)) scope = 'write'
+    else if (keyMatches(apiKey, config.readKeys)) scope = 'read'
   }
 
   if (!scope) {
     audit({ action: 'auth', ok: false, keyId, ip, ua, error: 'Key 无效或缺失' })
     return respond(
       request,
-      jsonRpcError(null, -32000, '未授权：请在 Authorization: Bearer 或 X-API-Key 中提供有效的 MCP Key'),
+      jsonRpcError(null, -32000, '未授权：请在 Authorization: Bearer 或 X-API-Key 中提供管理面板生成的有效 Key'),
       401,
       { 'WWW-Authenticate': 'Bearer realm="lacs-mcp"' }
     )
@@ -275,7 +272,7 @@ async function handleOne(
           ua,
           error: '只读 Key 调用了写工具',
         })
-        return jsonRpcError(id, -32602, `工具 ${name} 需要写权限 Key（MCP_WRITE_KEY）`)
+        return jsonRpcError(id, -32602, `工具 ${name} 需要写权限 Key（请在管理面板生成写 Key）`)
       }
 
       const parsed = tool.schema.safeParse(args)

@@ -2,10 +2,10 @@
  * MCP 服务的安全层。
  *
  * 设计原则：
- * 1. 失败即关闭（fail-closed）：没有配置 MCP_READ_KEY 时整个端点返回 503，
- *    绝不回落到 API_KEY 或匿名访问。
+ * 1. 失败即关闭（fail-closed）：管理面板未配置 Key 时整个端点返回 503，
+ *    绝不回落到 API_KEY 或匿名访问；Key 全部存数据库，不再读环境变量。
  * 2. 读写分离：读 Key 只能调只读工具；写 Key 额外获得写权限，且仍需要一次性确认令牌。
- * 3. 常量时间比较，避免通过响应时间猜 Key。
+ * 3. 常量时间比较（比较 sha256 摘要），避免通过响应时间猜 Key。
  * 4. 只记录参数「键名」，不记录参数值，防止卡密等敏感数据落日志。
  */
 
@@ -20,25 +20,25 @@ export interface McpPrincipal {
   ip: string
 }
 
-const splitKeys = (raw: string | undefined): string[] =>
-  (raw || '')
-    .split(',')
-    .map((k) => k.trim())
-    .filter((k) => k.length >= 16)
-
-export const readKeys = (): string[] => splitKeys(process.env.MCP_READ_KEY)
-export const writeKeys = (): string[] => splitKeys(process.env.MCP_WRITE_KEY)
-
-export function isMcpEnabled(): boolean {
-  return readKeys().length > 0
+function safeEqual(a: Buffer, b: Buffer): boolean {
+  if (a.length !== b.length) return false
+  // Buffer 在 TS 5.7+ 泛型下不直接兼容 ArrayBufferView，显式转 Uint8Array
+  return timingSafeEqual(new Uint8Array(a), new Uint8Array(b))
 }
 
-function safeEqual(a: string, b: string): boolean {
-  // 转成 Uint8Array 是为了匹配 Node 类型定义（Buffer 在 TS 5.7+ 的泛型下不兼容）
-  const ba = new Uint8Array(Buffer.from(a))
-  const bb = new Uint8Array(Buffer.from(b))
-  if (ba.length !== bb.length) return false
-  return timingSafeEqual(ba, bb)
+/**
+ * 常量时间比对：候选 Key 与数据库中配置的任一 Key 是否匹配。
+ * 两端都先算 sha256 再比固定长度摘要，避免长度/时序侧信道；
+ * 遍历全部候选项、不提前 break，进一步削弱时序差异。
+ */
+export function keyMatches(candidate: string, configured: string[]): boolean {
+  if (!candidate || configured.length === 0) return false
+  const digest = createHash('sha256').update(candidate).digest()
+  let matched = false
+  for (const key of configured) {
+    if (safeEqual(digest, createHash('sha256').update(key).digest())) matched = true
+  }
+  return matched
 }
 
 export function extractApiKey(request: Request): string {

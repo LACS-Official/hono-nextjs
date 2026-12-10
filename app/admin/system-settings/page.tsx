@@ -170,8 +170,10 @@ interface AppConfigState {
   apiKeyExpirationHours: string
   jwtExpirationHours: string
 
-  // MCP 服务（本地 Agent 接入）总开关
+  // MCP 服务（本地 Agent 接入）总开关与访问密钥（存数据库）
   mcpEnabled: boolean
+  mcpReadKey: string
+  mcpWriteKey: string
 
   allowedOrigins: string[]
 
@@ -237,6 +239,8 @@ const defaultAppConfig: AppConfigState = {
   jwtExpirationHours: '24',
 
   mcpEnabled: true,
+  mcpReadKey: '',
+  mcpWriteKey: '',
 
   allowedOrigins: ['https://admin.lacs.cc', 'http://localhost:29351', 'http://localhost:3000'],
 
@@ -326,6 +330,7 @@ export default function SystemSettingsPage() {
   const [copiedCommand, setCopiedCommand] = useState(false)
   const [copiedSecret, setCopiedSecret] = useState(false)
   const [copiedMcpConfig, setCopiedMcpConfig] = useState(false)
+  const [mcpKeyVisible, setMcpKeyVisible] = useState({ read: false, write: false })
   const [testingCronSecret, setTestingCronSecret] = useState(false)
   const [currentOrigin, setCurrentOrigin] = useState('')
 
@@ -584,6 +589,29 @@ export default function SystemSettingsPage() {
       title: "安全入口链接已复制",
       description: "请将此链接添加到浏览器书签或妥善备份",
     })
+  }
+
+  // MCP 访问密钥：在浏览器端生成（服务端不保留明文之外的副本），存数据库
+  const handleGenerateMcpKey = async (scope: 'read' | 'write') => {
+    const bytes = new Uint8Array(24)
+    crypto.getRandomValues(bytes)
+    const key = `lacs-${scope}-${Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('')}`
+    const configKey = scope === 'read' ? 'mcp_read_key' : 'mcp_write_key'
+    const label = scope === 'read' ? 'MCP 只读 Key' : 'MCP 写权限 Key'
+    await persistSettingItem(configKey, key, 'mcp', label, 'string', true)
+    setMcpKeyVisible(prev => ({ ...prev, [scope]: true }))
+    try { navigator.clipboard.writeText(key) } catch {}
+    toast({
+      title: `${label}已生成并复制`,
+      description: `Key: ${key.slice(0, 12)}… ；旧 Key 最长 30 秒后失效，请同步更新本地 Agent 配置`,
+    })
+  }
+
+  const handleClearMcpKey = async (scope: 'read' | 'write') => {
+    const configKey = scope === 'read' ? 'mcp_read_key' : 'mcp_write_key'
+    const label = scope === 'read' ? 'MCP 只读 Key' : 'MCP 写权限 Key'
+    await persistSettingItem(configKey, '', 'mcp', label, 'string', true)
+    toast({ title: `${label}已清除`, description: '使用该 Key 的 Agent 将立即失去访问权限' })
   }
 
   // 2FA TOTP 状态与配置
@@ -1067,6 +1095,12 @@ export default function SystemSettingsPage() {
             // 与后端 toggle.ts 语义一致：只有显式 'false' 才算关闭
             next.mcpEnabled = s.value !== 'false'
             break
+          case 'mcp_read_key':
+            next.mcpReadKey = s.value || ''
+            break
+          case 'mcp_write_key':
+            next.mcpWriteKey = s.value || ''
+            break
           case 'allowed_origins':
             try {
               next.allowedOrigins = s.value ? s.value.split(',').map(v => v.trim()).filter(Boolean) : prev.allowedOrigins
@@ -1207,7 +1241,8 @@ export default function SystemSettingsPage() {
     value: string,
     category: string,
     description: string,
-    type: 'string' | 'boolean' | 'number' = 'string'
+    type: 'string' | 'boolean' | 'number' = 'string',
+    isSecret = false
   ) => {
     setSavingKey(key)
     applyFrontendSetting(key, value === 'true' ? true : value === 'false' ? false : value)
@@ -1237,7 +1272,7 @@ export default function SystemSettingsPage() {
             description,
             type,
             isRequired: false,
-            isSecret: false,
+            isSecret,
           })
         })
       }
@@ -1969,17 +2004,83 @@ export default function SystemSettingsPage() {
                   />
                 </div>
 
-                {/* 访问密钥说明 */}
-                <div className="p-4 space-y-2">
-                  <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5">
-                    <KeyRound className="h-3.5 w-3.5 text-blue-500" />
-                    访问密钥（服务端环境变量）
+                {/* 访问密钥（存数据库，面板生成与管理） */}
+                <div className="p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5">
+                      <KeyRound className="h-3.5 w-3.5 text-blue-500" />
+                      访问密钥（存数据库，不再使用环境变量）
+                    </div>
+                    <div className="text-[10px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                      两者都未配置时 /api/mcp 返回 503（fail-closed）
+                    </div>
                   </div>
-                  <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
-                    需在环境变量配置 <code className="px-1 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-[10px]">MCP_READ_KEY</code>（只读）
-                    与 <code className="px-1 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-[10px]">MCP_WRITE_KEY</code>（读写 + 写工具），
-                    多个 Key 用英文逗号分隔即可轮换。未配置读 Key 时端点保持关闭（fail-closed），写工具还需一次性确认令牌。
-                  </div>
+
+                  {(['read', 'write'] as const).map((scope) => {
+                    const key = scope === 'read' ? appConfig.mcpReadKey : appConfig.mcpWriteKey
+                    const label = scope === 'read' ? '只读 Key' : '写权限 Key'
+                    const configKey = scope === 'read' ? 'mcp_read_key' : 'mcp_write_key'
+                    return (
+                      <div key={scope} className="rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] p-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{label}</span>
+                            {key ? (
+                              <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] border-0">已配置</Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-[10px] text-zinc-500 border-zinc-300">未配置</Badge>
+                            )}
+                          </div>
+                          <div className="flex gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={!key}
+                              onClick={() => {
+                                navigator.clipboard.writeText(key)
+                                toast({ title: `${label}已复制` })
+                              }}
+                              className="h-6 rounded-md text-[10px] px-2"
+                            >
+                              <Copy className="mr-1 h-3 w-3" />复制
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={!key}
+                              onClick={() => setMcpKeyVisible(prev => ({ ...prev, [scope]: !prev[scope] }))}
+                              className="h-6 rounded-md text-[10px] px-2"
+                            >
+                              {mcpKeyVisible[scope] ? '隐藏' : '显示'}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={!key}
+                              onClick={() => handleClearMcpKey(scope)}
+                              className="h-6 rounded-md text-[10px] px-2 border-red-200 dark:border-red-900/50 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
+                            >
+                              清除
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => handleGenerateMcpKey(scope)}
+                              className="h-6 rounded-md text-[10px] px-2 bg-blue-600 hover:bg-blue-500 text-white"
+                            >
+                              <RefreshCw className="mr-1 h-3 w-3" />{key ? '轮换' : '生成'}
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="font-mono text-[11px] text-[#1d1d1f] dark:text-[#f5f5f7] bg-white dark:bg-black/40 px-2.5 py-1.5 rounded-lg border border-black/[0.04] dark:border-white/[0.06] break-all select-all">
+                          {!key ? '尚未生成' : mcpKeyVisible[scope] ? key : `${key.slice(0, 12)}${'•'.repeat(12)}${key.slice(-6)}`}
+                        </div>
+                        <div className="text-[10px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                          存于系统配置（{configKey}，敏感标记）。{scope === 'read' ? '可调用查询类工具。' : '额外允许写工具，仍需 confirmToken 二次确认。'}
+                        </div>
+                      </div>
+                    )
+                  })}
+
                   <div className="flex flex-wrap gap-1.5">
                     <Badge variant="secondary" className="bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] border-0">读 Key：查询软件 / 版本 / 公告 / 统计</Badge>
                     <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] border-0">写 Key：公告与版本增删改 / 生成卡密 / 处理崩溃</Badge>
@@ -1997,11 +2098,12 @@ export default function SystemSettingsPage() {
                       size="sm"
                       variant="outline"
                       onClick={() => {
+                        const snippetKey = appConfig.mcpReadKey || appConfig.mcpWriteKey || '<上方生成的 Key>'
                         const snippet = `{
   "mcpServers": {
     "lacs-admin": {
       "url": "${currentOrigin || 'https://api-g.lacs.cc'}/api/mcp",
-      "headers": { "Authorization": "Bearer <MCP_READ_KEY 或 MCP_WRITE_KEY>" }
+      "headers": { "Authorization": "Bearer ${snippetKey}" }
     }
   }
 }`
@@ -2030,7 +2132,7 @@ export default function SystemSettingsPage() {
   "mcpServers": {
     "lacs-admin": {
       "url": "${currentOrigin || 'https://api-g.lacs.cc'}/api/mcp",
-      "headers": { "Authorization": "Bearer <MCP_READ_KEY 或 MCP_WRITE_KEY>" }
+      "headers": { "Authorization": "Bearer ${appConfig.mcpReadKey || appConfig.mcpWriteKey || '<上方生成的 Key>'}" }
     }
   }
 }`}

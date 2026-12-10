@@ -3,7 +3,7 @@
  *
  * 只读工具覆盖：软件与版本、公告（含草稿）、激活码状态、激活码统计、使用/连接统计、崩溃聚合。
  * 写工具分两组，均须带一次性确认令牌（lacs_request_confirmation）：
- *   - 数据管理：公告增删改、版本发布/修改/删除、软件信息更新
+ *   - 数据管理：公告增删改、版本发布/修改/删除、软件新增与信息修改
  *   - 运营维护：批量生成卡密、标记崩溃报告处理状态
  *
  * 约定：工具返回文本型 JSON（AI 更好解析），只输出必要字段；
@@ -999,6 +999,91 @@ const deleteVersion: McpTool = {
   },
 }
 
+const createSoftware: McpTool = {
+  name: 'lacs_create_software',
+  title: '新增软件',
+  description:
+    '新增一个软件条目（名称唯一，重复会被拒绝）。可同时设置分类、标签、当前版本、官网、文件格式等。必须携带 confirmToken。',
+  scope: 'write',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: '软件名称（唯一，1-255 字）' },
+      nameEn: { type: 'string', description: '英文名称（可选）' },
+      description: { type: 'string', description: '软件简介（可选）' },
+      descriptionEn: { type: 'string', description: '英文简介（可选）' },
+      currentVersion: { type: 'string', description: '当前版本号，默认 1.0.0' },
+      officialWebsite: { type: 'string', description: '官网地址（可选）' },
+      category: { type: 'string', description: '分类，如 Root工具 / 刷机工具（可选）' },
+      tags: { type: 'array', items: { type: 'string' }, description: '标签数组（可选）' },
+      isActive: { type: 'boolean', description: '是否启用，默认 true' },
+      sortOrder: { type: 'number', description: '排序值（可选）' },
+      logoUrl: { type: 'string', description: 'Logo 链接（可选）' },
+      openname: { type: 'string', description: '启动文件名/命令（可选）' },
+      filetype: { type: 'string', description: '包格式类型，如 apk / exe（可选）' },
+      confirmToken: confirmTokenProperty,
+    },
+    required: ['name', 'confirmToken'],
+    additionalProperties: false,
+  },
+  schema: z
+    .object({
+      name: z.string().trim().min(1).max(255),
+      nameEn: z.string().max(255).optional(),
+      description: z.string().max(5000).optional(),
+      descriptionEn: z.string().max(5000).optional(),
+      currentVersion: z.string().max(50).optional(),
+      officialWebsite: z.string().max(1000).optional(),
+      category: z.string().max(100).optional(),
+      tags: z.array(z.string().max(50)).max(20).optional(),
+      isActive: z.boolean().optional(),
+      sortOrder: z.number().int().optional(),
+      logoUrl: z.string().max(1000).optional(),
+      openname: z.string().max(255).optional(),
+      filetype: z.string().max(50).optional(),
+      confirmToken: z.string().min(10).max(128).optional(),
+    })
+    .strict(),
+  handler: async (args) => {
+    // 先查重，给出明确提示（唯一约束在 DB 层仍兜底）
+    const dup = await unifiedDb
+      .select({ id: software.id, name: software.name })
+      .from(software)
+      .where(eq(software.name, args.name.trim()))
+      .limit(1)
+    if (dup.length > 0) return fail(`软件已存在：${args.name}（id=${dup[0].id}）`)
+
+    try {
+      const rows = await unifiedDb
+        .insert(software)
+        .values({
+          name: args.name.trim(),
+          nameEn: args.nameEn ?? null,
+          description: args.description ?? null,
+          descriptionEn: args.descriptionEn ?? null,
+          currentVersion: args.currentVersion ?? '1.0.0',
+          officialWebsite: args.officialWebsite ?? null,
+          category: args.category ?? null,
+          tags: args.tags ?? null,
+          isActive: args.isActive ?? true,
+          sortOrder: args.sortOrder ?? 0,
+          logoUrl: args.logoUrl ?? null,
+          openname: args.openname ?? null,
+          filetype: args.filetype ?? null,
+        })
+        .returning({
+          id: software.id,
+          name: software.name,
+          currentVersion: software.currentVersion,
+          isActive: software.isActive,
+        })
+      return ok({ created: rows[0] })
+    } catch (error) {
+      return fail(`新增软件失败：${(error as Error).message}`)
+    }
+  },
+}
+
 const updateSoftware: McpTool = {
   name: 'lacs_update_software',
   title: '修改软件信息',
@@ -1095,6 +1180,7 @@ const requestConfirmation: McpTool = {
           'lacs_create_version',
           'lacs_update_version',
           'lacs_delete_version',
+          'lacs_create_software',
           'lacs_update_software',
           'lacs_create_activation_codes',
           'lacs_set_crash_status',
@@ -1119,6 +1205,7 @@ const requestConfirmation: McpTool = {
         'lacs_create_version',
         'lacs_update_version',
         'lacs_delete_version',
+        'lacs_create_software',
         'lacs_update_software',
         'lacs_create_activation_codes',
         'lacs_set_crash_status',
@@ -1151,6 +1238,7 @@ export const WRITE_TOOLS: Record<string, McpTool> = {
   [createVersion.name]: createVersion,
   [updateVersion.name]: updateVersion,
   [deleteVersion.name]: deleteVersion,
+  [createSoftware.name]: createSoftware,
   [updateSoftware.name]: updateSoftware,
   [createActivationCodes.name]: createActivationCodes,
   [setCrashStatus.name]: setCrashStatus,
@@ -1172,6 +1260,7 @@ export const MCP_TOOLS: McpTool[] = [
   createVersion,
   updateVersion,
   deleteVersion,
+  createSoftware,
   updateSoftware,
   createActivationCodes,
   setCrashStatus,

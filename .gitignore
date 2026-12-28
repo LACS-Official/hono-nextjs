@@ -145,7 +145,12 @@ SECURITY.md
 tests/
 .augment/
 script/
-scripts/
+scripts/*
+# 多库配置与 Supabase 初始化相关脚本（纳入版本管理）
+!scripts/generate-supabase-bootstrap.mjs
+!scripts/set-db-failover-config.mjs
+!scripts/sql/
+!scripts/sql/supabase-business-bootstrap.sql
 
 # WorkBuddy workspace data
 .workbuddy/

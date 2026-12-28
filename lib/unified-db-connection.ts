@@ -4,10 +4,10 @@
  */
 
 import '@/lib/dev-proxy'
-import { drizzle } from 'drizzle-orm/neon-http'
+import { drizzle } from 'drizzle-orm/node-postgres'
 import { sql } from 'drizzle-orm'
 import { lt } from 'drizzle-orm'
-import { failoverClient, getFailoverStatus, runFailoverHealthCheck } from './db-failover'
+import { failoverPool, getFailoverStatus, runFailoverHealthCheck } from './db-failover'
 
 // 导入主业务数据库模式 (系统设置已独立拆分至 lib/system-settings-db.ts -> Supabase)
 import * as activationCodesSchema from './activation-codes-schema'
@@ -29,20 +29,11 @@ const unifiedSchema = {
   ...appUsersSchema,
 }
 
-// 统一主业务数据库连接字符串 (Neon)
-const connectionString = 
-  process.env.DATABASE_URL || 
-  process.env.SOFTWARE_DATABASE_URL || 
-  process.env.ACTIVATION_CODES_DATABASE_URL
-
-if (!connectionString) {
-  throw new Error('DATABASE_URL environment variable is required')
-}
-
-// 创建统一主业务数据库连接
-// 使用多库故障转移代理：主库 402 配额超限/连接中断时自动切到健康备库，主库恢复后自动回切
-const neonSql: any = failoverClient
-export const unifiedDb = drizzle(neonSql, { schema: unifiedSchema })
+// 主业务库连接由多库故障转移运行时提供：
+// 候选库（主库/备库，默认主库 = Supabase）与主库选择保存在 Supabase system_settings.db_failover_config，
+// 不再依赖 DATABASE_URL 环境变量；主库 402/断连时自动切到健康备库，恢复后自动回切。
+// FailoverPool 继承 pg.Pool，对 Drizzle(node-postgres) 透明。
+export const unifiedDb = drizzle(failoverPool, { schema: unifiedSchema })
 
 // 导出具体的表引用 (向后兼容)
 export const {
@@ -82,7 +73,7 @@ export const {
 // 数据库健康检查函数（通过故障转移代理，任一健康库可用即视为健康）
 export async function checkUnifiedDbHealth(): Promise<boolean> {
   try {
-    await neonSql`SELECT 1`
+    await failoverPool.query('SELECT 1')
     return true
   } catch (error) {
     console.error('Unified database health check failed (all candidates unavailable):', error)
@@ -96,7 +87,7 @@ export type { FailoverStatus, DbCandidateState } from './db-failover'
 // 获取数据库统计信息
 export async function getDatabaseStats() {
   try {
-    const stats = await sql`
+    const result = await unifiedDb.execute(sql`
       SELECT 
         schemaname,
         tablename,
@@ -108,21 +99,20 @@ export async function getDatabaseStats() {
         pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) as size
       FROM pg_stat_user_tables 
       ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC
-    `
-    
-    return stats
+    `)
+    return result.rows
   } catch (error) {
     console.error('Failed to get database stats:', error)
     return []
   }
 }
 
-// 数据库连接池配置
+// 数据库连接池配置（连接串由 Supabase 多库配置管理，此处仅保留兼容字段）
 export const dbConfig = {
-  connectionString,
-  maxConnections: 20,
+  connectionString: '',
+  maxConnections: 5,
   idleTimeout: 30000,
-  connectionTimeout: 5000,
+  connectionTimeout: 8000,
 }
 
 // 事务辅助函数
@@ -155,7 +145,7 @@ export async function batchInsert<T extends Record<string, any>>(
 export async function checkMigrationStatus() {
   try {
     // 检查所有必要的表是否存在
-    const tables = await neonSql`
+    const tables = await failoverPool.query(`
       SELECT table_name
       FROM information_schema.tables
       WHERE table_schema = 'public'
@@ -165,7 +155,7 @@ export async function checkMigrationStatus() {
         'software_activations', 'device_connections', 'behavior_stats'
       )
       ORDER BY table_name
-    `
+    `)
     
     const expectedTables = [
       'activation_codes',
@@ -173,7 +163,7 @@ export async function checkMigrationStatus() {
       'software_activations', 'device_connections', 'behavior_stats'
     ]
     
-    const existingTables = (tables as Array<{ table_name: string }>).map(t => t.table_name)
+    const existingTables = (tables.rows as Array<{ table_name: string }>).map(t => t.table_name)
     const missingTables = expectedTables.filter(t => !existingTables.includes(t))
     
     return {

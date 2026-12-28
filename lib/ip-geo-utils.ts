@@ -1,20 +1,15 @@
-import { neon } from '@neondatabase/serverless'
-
-const connectionString =
-  process.env.DATABASE_URL ||
-  process.env.SOFTWARE_DATABASE_URL ||
-  process.env.ACTIVATION_CODES_DATABASE_URL
+import { failoverPool } from './db-failover'
 
 let ipColumnEnsured = false
 
 /**
  * 确保 software_usage 表拥有 client_ip 字段
+ * 通过多库故障转移连接池执行，自动落在当前活跃库（主库/备库）上
  */
 export async function ensureSoftwareUsageIpColumn(): Promise<void> {
-  if (ipColumnEnsured || !connectionString) return
+  if (ipColumnEnsured) return
   try {
-    const sql = neon(connectionString)
-    await sql`ALTER TABLE software_usage ADD COLUMN IF NOT EXISTS client_ip text;`
+    await failoverPool.query('ALTER TABLE software_usage ADD COLUMN IF NOT EXISTS client_ip text;')
     ipColumnEnsured = true
   } catch (err) {
     console.warn('[IP Geo Utils] 确认 software_usage.client_ip 字段提示:', err)

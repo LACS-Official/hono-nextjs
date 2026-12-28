@@ -5,12 +5,7 @@
  * - ensureOsPlatformColumns: 运行时补齐 os_platform 列（沿用 client_ip 的运行时迁移模式）
  */
 
-import { neon } from '@neondatabase/serverless'
-
-const connectionString =
-  process.env.DATABASE_URL ||
-  process.env.SOFTWARE_DATABASE_URL ||
-  process.env.ACTIVATION_CODES_DATABASE_URL
+import { failoverPool } from './db-failover'
 
 export type OsPlatform = 'windows' | 'macos' | 'linux' | 'android' | 'unknown'
 
@@ -67,11 +62,10 @@ let osColumnsEnsured = false
  * 确保 software_usage / device_connections 表拥有 os_platform 字段
  */
 export async function ensureOsPlatformColumns(): Promise<void> {
-  if (osColumnsEnsured || !connectionString) return
+  if (osColumnsEnsured) return
   try {
-    const sql = neon(connectionString)
-    await sql`ALTER TABLE software_usage ADD COLUMN IF NOT EXISTS os_platform text;`
-    await sql`ALTER TABLE device_connections ADD COLUMN IF NOT EXISTS os_platform text;`
+    await failoverPool.query('ALTER TABLE software_usage ADD COLUMN IF NOT EXISTS os_platform text;')
+    await failoverPool.query('ALTER TABLE device_connections ADD COLUMN IF NOT EXISTS os_platform text;')
     osColumnsEnsured = true
   } catch (err) {
     console.warn('[OS Platform Utils] 确认 os_platform 字段提示:', err)

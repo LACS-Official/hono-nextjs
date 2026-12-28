@@ -41,10 +41,11 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>
 
 interface LoginFormProps {
-  entranceCode?: string
+  /** 安全入口是否已通过（真正的凭证在服务端 httpOnly Cookie 中，前端拿不到入口码） */
+  entranceVerified?: boolean;
 }
 
-export default function LoginForm({ entranceCode }: LoginFormProps) {
+export default function LoginForm({ entranceVerified }: LoginFormProps) {
   const [loading, setLoading] = useState(false);
   const [loginStep, setLoginStep] = useState<'credentials' | 'two_factor'>('credentials');
   const [twoFactorCode, setTwoFactorCode] = useState('');
@@ -70,12 +71,7 @@ export default function LoginForm({ entranceCode }: LoginFormProps) {
     },
   })
 
-  // 1. 若携带安全入口代码，持久化至 Cookie，有效期 2 小时
-  useEffect(() => {
-    if (entranceCode) {
-      document.cookie = `lacs_entrance_pass=${encodeURIComponent(entranceCode)}; path=/; max-age=7200; SameSite=Lax`
-    }
-  }, [entranceCode])
+  // 1. 安全入口凭证由服务端 Middleware 校验后写入 httpOnly Cookie，前端不再读写入口码
 
   // 2. 初始化检测封禁与防爆破锁定状态
   const checkLockoutStatus = async () => {
@@ -136,76 +132,62 @@ export default function LoginForm({ entranceCode }: LoginFormProps) {
 
     setLoading(true);
     try {
-      // 执行 Supabase 密码认证
+      // 1) 服务端预校验：真实 IP 防爆破锁定、管理员账号白名单校验均以服务端结果为准
+      const precheckRes = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: values.email, password: values.password }),
+      });
+      const precheckData = await precheckRes.json().catch(() => ({}));
+
+      if (!precheckRes.ok || !precheckData.success) {
+        if (precheckData.locked) {
+          setLockoutState({
+            isLocked: true,
+            reason: precheckData.message || precheckData.error,
+            remainingSeconds: (precheckData.lockDurationMinutes || 15) * 60,
+          });
+          toast({
+            variant: "destructive",
+            title: "已触发防爆破锁定",
+            description: precheckData.message || precheckData.error,
+          });
+        } else {
+          toast({
+            variant: "destructive",
+            title: "登录失败",
+            description: precheckData.message || precheckData.error || "请检查您的邮箱和密码",
+          });
+        }
+        return;
+      }
+
+      // 2) 预校验通过后，由客户端 SDK 建立正式会话（写入 Cookie 供后续请求鉴权）
       const { error } = await supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
 
       if (error) {
-        // 密码错误：上报登录失败并由服务端累计失败次数
-        try {
-          const failRes = await fetch('/api/auth/record-login-failure', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: values.email }),
-          });
-          const failData = await failRes.json();
-
-          if (failData.locked) {
-            setLockoutState({
-              isLocked: true,
-              reason: failData.message,
-              remainingSeconds: (failData.lockDurationMinutes || 15) * 60,
-            });
-            toast({
-              variant: "destructive",
-              title: "已触发防爆破锁定",
-              description: failData.message,
-            });
-            return;
-          } else {
-            toast({
-              variant: "destructive",
-              title: "登录失败",
-              description: failData.message || "请检查您的邮箱和密码",
-            });
-            return;
-          }
-        } catch {
-          toast({
-            variant: "destructive",
-            title: "登录失败",
-            description: "请检查您的邮箱和密码",
-          });
-          return;
-        }
-      }
-
-      // 密码验证成功，先检测是否启用了 2FA 双因子认证
-      try {
-        const twoFaCheck = await fetch(`/api/auth/2fa/status?_t=${Date.now()}`, {
-          cache: 'no-store',
-          headers: { 'Cache-Control': 'no-cache' },
+        toast({
+          variant: "destructive",
+          title: "登录失败",
+          description: "无法建立登录会话，请稍后重试",
         });
-        const twoFaData = await twoFaCheck.json();
-
-        if (twoFaData.success && twoFaData.enabled) {
-          // 开启了 2FA：无缝过渡到第二步口令验证
-          setAuthenticatedEmail(values.email);
-          setLoginStep('two_factor');
-          toast({
-            title: "账号已启用 2FA 保护",
-            description: "请输入手机身份验证器中的 6 位动态口令",
-          });
-          return;
-        }
-      } catch (e) {
-        console.warn('[2FA Status Check Error]:', e);
+        return;
       }
 
-      // 未启用 2FA 时，直接成功登录进入后台
-      fetch('/api/auth/record-login-success', { method: 'POST' }).catch(() => {});
+      // 3) 是否需要 2FA 以服务端返回为准
+      if (precheckData.requiresTwoFactor) {
+        setAuthenticatedEmail(values.email);
+        setLoginStep('two_factor');
+        toast({
+          title: "账号已启用 2FA 保护",
+          description: "请输入手机身份验证器中的 6 位动态口令",
+        });
+        return;
+      }
+
       await recordLoginLog();
 
       toast({
@@ -242,15 +224,13 @@ export default function LoginForm({ entranceCode }: LoginFormProps) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: authenticatedEmail,
           code: twoFactorCode.trim(),
         }),
       });
       const data = await res.json();
 
       if (data.success && data.verified) {
-        // 2FA 验证成功
-        fetch('/api/auth/record-login-success', { method: 'POST' }).catch(() => {});
+        // 2FA 验证成功（服务端已签发 2FA 会话 Cookie）
         await recordLoginLog();
 
         toast({
@@ -295,7 +275,7 @@ export default function LoginForm({ entranceCode }: LoginFormProps) {
       <Card className="w-full max-w-md shadow-xl border-black/[0.08] dark:border-white/[0.1] rounded-3xl overflow-hidden backdrop-blur-xl">
         <CardHeader className="space-y-1 text-center pb-4">
           <div className="flex justify-center mb-2">
-            {entranceCode ? (
+            {entranceVerified ? (
               <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5 text-[11px] px-2.5 py-0.5 rounded-full font-mono">
                 <ShieldCheck className="h-3 w-3 mr-1 inline" /> 1Panel 安全入口已校验
               </Badge>

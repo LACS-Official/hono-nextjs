@@ -9,6 +9,11 @@ import { desc, gte, or, and, eq } from 'drizzle-orm'
 import { corsResponse, handleOptions } from '@/lib/cors'
 import { createClient } from '@/utils/supabase/server'
 import { isAuthorizedAdmin } from '@/lib/auth'
+import {
+  TWO_FACTOR_COOKIE,
+  isTwoFactorEnabled,
+  verifyTwoFactorSessionToken,
+} from '@/lib/two-factor-gate'
 
 // 标记为动态路由，避免静态生成
 export const dynamic = 'force-dynamic'
@@ -78,6 +83,17 @@ export async function GET(request: NextRequest) {
         success: false,
         error: 'Admin access required'
       }, { status: 403 }, origin, userAgent)
+    }
+
+    // 2FA 门禁：启用 2FA 时，Bearer 会话同样必须携带已通过动态口令校验的签名 Cookie
+    if (await isTwoFactorEnabled()) {
+      const twoFaToken = request.cookies.get(TWO_FACTOR_COOKIE)?.value
+      if (!(await verifyTwoFactorSessionToken(twoFaToken, user.id))) {
+        return corsResponse({
+          success: false,
+          error: 'Two-factor authentication required'
+        }, { status: 401 }, origin, userAgent)
+      }
     }
 
     // 记录访问日志

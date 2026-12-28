@@ -1,5 +1,10 @@
 import { Context, Next } from 'hono'
 import { HTTPException } from 'hono/http-exception'
+import { getClientIpFromHeaders } from '@/lib/request-ip'
+
+// 仅信任可信反向代理追加的最右侧地址，避免 X-Forwarded-For 左侧被伪造
+const clientIpOf = (c: Context) =>
+  getClientIpFromHeaders({ get: (name: string) => c.req.header(name) ?? null })
 
 // 速率限制存储（改进版）
 const rateLimitStore = new Map<string, { count: number; resetTime: number; blocked: boolean }>()
@@ -22,10 +27,7 @@ export function rateLimit(maxRequests = 100, windowMs = 60000) {
       return next()
     }
 
-    const clientId = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
-                     c.req.header('x-real-ip') ||
-                     c.req.header('cf-connecting-ip') || // Cloudflare
-                     'unknown'
+    const clientId = clientIpOf(c) || 'unknown'
 
     const now = Date.now()
     const clientData = rateLimitStore.get(clientId)
@@ -113,9 +115,7 @@ export function writeOperationAuth() {
       }
 
       // 记录写操作日志
-      const ip = c.req.header('x-forwarded-for') ||
-                 c.req.header('x-real-ip') ||
-                 'unknown'
+      const ip = clientIpOf(c) || 'unknown'
       const userAgent = c.req.header('User-Agent') || 'Unknown'
 
       console.log(`[AUDIT] ${method} ${c.req.url} - IP: ${ip} - UA: ${userAgent} - Time: ${new Date().toISOString()}`)
@@ -132,9 +132,7 @@ export function requestLogger() {
     const method = c.req.method
     const url = c.req.url
     const userAgent = c.req.header('User-Agent') || 'Unknown'
-    const ip = c.req.header('x-forwarded-for') || 
-               c.req.header('x-real-ip') || 
-               'unknown'
+    const ip = clientIpOf(c) || 'unknown'
 
     console.log(`[${new Date().toISOString()}] ${method} ${url} - IP: ${ip} - UA: ${userAgent}`)
 

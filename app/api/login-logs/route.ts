@@ -7,7 +7,8 @@ import { sql } from 'drizzle-orm'
 import { parseUserAgent, getClientIp, getNetworkInfo, getIpLocation, inspectAndNotifyLogin } from '@/lib/login-log-utils'
 import { v4 as uuidv4 } from 'uuid'
 import { corsResponse, handleOptions, validateApiKeyWithExpiration } from '@/lib/cors'
-import { authenticateRequest, isAuthorizedAdmin } from '@/lib/auth'
+import { authenticateRequest, isAuthorizedAdmin, getSessionAccessToken } from '@/lib/auth'
+import { sha256Hex } from '@/lib/security-token'
 
 // OPTIONS 方法处理 CORS 预检请求
 export async function OPTIONS(request: NextRequest) {
@@ -20,29 +21,33 @@ export async function OPTIONS(request: NextRequest) {
 // POST方法 - 记录登录日志
 export async function POST(request: NextRequest) {
   try {
-    console.log('开始处理登录日志POST请求')
-    
-    // 解析请求体
-    const body = await request.json()
-    console.log('请求体内容:', body)
-    
-    const { userId, email, sessionId, clientIp } = body
-    
-    // 验证必需字段
-    if (!userId || !email || !sessionId) {
-      console.error('缺少必需字段:', { userId: !!userId, email: !!email, sessionId: !!sessionId })
+    // 仅管理员会话可写入登录日志；身份信息全部取自服务端会话，忽略客户端提交的任何字段
+    const authResult = await authenticateRequest(request)
+    if (!authResult.success || !authResult.user || !isAuthorizedAdmin(authResult.user)) {
       return NextResponse.json(
-        { success: false, error: '缺少必需字段: userId, email, sessionId' },
+        { success: false, error: '未授权访问：需要管理员权限' },
+        { status: 401 }
+      )
+    }
+
+    const userId = authResult.user.id
+    const email = authResult.user.email
+    if (!userId || !email) {
+      return NextResponse.json(
+        { success: false, error: '当前会话缺少用户身份信息' },
         { status: 400 }
       )
     }
-    
-    // 获取设备信息和网络信息
+
+    // 会话标识使用 access_token 的 SHA-256 摘要（不落库明文令牌）
+    const accessToken = await getSessionAccessToken()
+    const sessionId = accessToken
+      ? `s_${(await sha256Hex(accessToken)).slice(0, 62)}`
+      : `s_${uuidv4().replace(/-/g, '')}`
+
     const userAgent = request.headers.get('user-agent') || ''
-    // 优先使用客户端传递的真实IP，否则从服务器端获取
-    const ipAddress = (clientIp && clientIp !== '未知') ? clientIp : (getClientIp(request) || '未知')
-    console.log('使用的IP地址:', ipAddress, '客户端传递:', clientIp)
-    
+    const ipAddress = getClientIp(request) || '未知'
+
     const deviceInfo = parseUserAgent(userAgent)
     const ipLocation = await getIpLocation(ipAddress)
     const networkInfo = {
@@ -53,8 +58,7 @@ export async function POST(request: NextRequest) {
       isp: ipLocation.isp,
       timezone: ipLocation.timezone
     }
-    
-    // 创建登录日志记录
+
     const newLog = {
       id: uuidv4(),
       userId,
@@ -68,14 +72,10 @@ export async function POST(request: NextRequest) {
       isActive: true,
       createdAt: new Date()
     }
-    
-    // 插入数据库前确保表结构存在且列类型兼容
+
     await ensureSystemSettingsTables()
     await systemSettingsDb.insert(loginLogs).values(newLog)
-    
-    console.log('登录日志记录成功:', { userId, email, sessionId })
 
-    // 异步触发新设备 / 异地登录检测与邮件告警通知
     inspectAndNotifyLogin({
       userId,
       email,
@@ -85,16 +85,16 @@ export async function POST(request: NextRequest) {
       networkInfo,
       currentLogId: newLog.id,
     }).catch(err => console.error('[Login Alert] 后台登录告警检测异常:', err))
-    
+
     return NextResponse.json({
       success: true,
       message: '登录日志记录成功',
-      data: newLog
+      data: { id: newLog.id, sessionId: newLog.sessionId }
     })
   } catch (error: any) {
     console.error('记录登录日志失败:', error)
     return NextResponse.json(
-      { success: false, error: '记录登录日志失败: ' + error.message },
+      { success: false, error: '记录登录日志失败' },
       { status: 500 }
     )
   }

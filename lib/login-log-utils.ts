@@ -3,6 +3,7 @@ import { UAParser } from 'ua-parser-js'
 import { NextRequest } from 'next/server'
 import { eq, and, ne, desc, inArray, count, sql } from 'drizzle-orm'
 import { systemSettingsDb, loginLogs } from './system-settings-db'
+import { getClientIpFromHeaders, normalizeClientIp } from './request-ip'
 
 /**
  * 解析用户代理字符串，获取设备信息
@@ -50,18 +51,13 @@ export interface IpLocation {
   timezone?: string
 }
 
+/**
+ * 从请求中获取客户端IP地址（委托给 lib/request-ip，仅信任可信代理追加的最右侧地址）
+ */
 export const getClientIp = (request: NextRequest): string => {
-  const forwardedFor = request.headers.get('x-forwarded-for')
-  if (forwardedFor) {
-    return forwardedFor.split(',')[0].trim()
-  }
-
-  const realIp = request.headers.get('x-real-ip')
-  if (realIp) {
-    return realIp
-  }
-
-  return request.ip || '127.0.0.1'
+  const ip = getClientIpFromHeaders(request.headers)
+  if (ip && ip !== '127.0.0.1') return ip
+  return normalizeClientIp((request as any).ip) || ip
 }
 
 export const getIpLocation = async (ip: string): Promise<IpLocation> => {

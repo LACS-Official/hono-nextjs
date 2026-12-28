@@ -75,6 +75,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     try {
+      // 先通知服务端登出（吊销会话并清除 2FA 通过凭证），再清理本地会话
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
       await supabase.auth.signOut()
       setUser(null)
       router.push('/login')

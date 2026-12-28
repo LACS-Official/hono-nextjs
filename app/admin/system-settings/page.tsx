@@ -629,6 +629,7 @@ export default function SystemSettingsPage() {
     otpauthUrl: string
     qrCodeDataUrl: string
     backupCodes: string[]
+    setupToken: string
   } | null>(null)
   const [twoFactorConfirmCode, setTwoFactorConfirmCode] = useState('')
   const [bindingTwoFactor, setBindingTwoFactor] = useState(false)
@@ -664,7 +665,7 @@ export default function SystemSettingsPage() {
       const res = await fetch('/api/auth/2fa/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'admin@lacs.cc' }),
+        body: JSON.stringify({}),
       })
       const data = await res.json()
       if (data.success) {
@@ -690,7 +691,7 @@ export default function SystemSettingsPage() {
   }
 
   const handleVerifyAndEnableTwoFactor = async () => {
-    if (!twoFactorSetupData || !twoFactorConfirmCode.trim()) {
+    if (!twoFactorSetupData || !twoFactorSetupData.setupToken || !twoFactorConfirmCode.trim()) {
       toast({
         variant: "destructive",
         title: "请输入 6 位动态口令",
@@ -705,9 +706,8 @@ export default function SystemSettingsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          secret: twoFactorSetupData.secret,
+          setupToken: twoFactorSetupData.setupToken,
           code: twoFactorConfirmCode.trim(),
-          backupCodes: twoFactorSetupData.backupCodes,
         }),
       })
       const data = await res.json()

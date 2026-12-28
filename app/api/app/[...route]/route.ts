@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { getClientIpFromHeaders } from '@/lib/request-ip'
 import { handle } from 'hono/vercel'
 import { logger } from 'hono/logger'
 import { prettyJSON } from 'hono/pretty-json'
@@ -306,8 +307,7 @@ app.post('/auth/login', async (c) => {
 
     // 异步记录登录日志并检测新设备/异地登录触发告警邮件
     const userAgent = c.req.header('user-agent') || 'Unknown'
-    const forwarded = c.req.header('x-forwarded-for')
-    const clientIp = forwarded ? forwarded.split(',')[0].trim() : (c.req.header('x-real-ip') || '127.0.0.1')
+    const clientIp = getClientIpFromHeaders({ get: (name: string) => c.req.header(name) ?? null })
 
     import('@/lib/login-log-utils').then(async ({ parseUserAgent, getIpLocation, inspectAndNotifyLogin }) => {
       try {

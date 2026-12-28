@@ -371,7 +371,7 @@ export default function HomePage() {
 
             <div className="pt-4 flex items-center justify-between flex-wrap gap-4 text-xs">
               <span className="text-slate-500">
-                涵盖 1Panel 定时调度鉴权、崩溃监控、多平台 Webhook 机器人告警、DAU/MAU 留存漏斗等。
+                涵盖 1Panel 定时调度鉴权、多平台 Webhook 机器人告警、DAU/MAU 留存漏斗等。
               </span>
               <Link href="/changelog" className="text-blue-400 hover:text-blue-300 font-medium inline-flex items-center gap-1 group">
                 阅读详细发布说明与修复清单

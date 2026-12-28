@@ -5,9 +5,9 @@
 
 import '@/lib/dev-proxy'
 import { drizzle } from 'drizzle-orm/neon-http'
-import { neon } from '@neondatabase/serverless'
 import { sql } from 'drizzle-orm'
 import { lt } from 'drizzle-orm'
+import { failoverClient, getFailoverStatus, runFailoverHealthCheck } from './db-failover'
 
 // 导入主业务数据库模式 (系统设置已独立拆分至 lib/system-settings-db.ts -> Supabase)
 import * as activationCodesSchema from './activation-codes-schema'
@@ -17,7 +17,6 @@ import * as donorsSchema from './donors-schema'
 import * as websiteManagementSchema from './website-management-schema'
 import * as infoManagementSchema from './info-management-schema'
 import * as appUsersSchema from './app-users-schema'
-import * as crashReportsSchema from './crash-reports-schema'
 
 // 合并主业务模式
 const unifiedSchema = {
@@ -28,7 +27,6 @@ const unifiedSchema = {
   ...websiteManagementSchema,
   ...infoManagementSchema,
   ...appUsersSchema,
-  ...crashReportsSchema,
 }
 
 // 统一主业务数据库连接字符串 (Neon)
@@ -42,7 +40,8 @@ if (!connectionString) {
 }
 
 // 创建统一主业务数据库连接
-const neonSql = neon(connectionString)
+// 使用多库故障转移代理：主库 402 配额超限/连接中断时自动切到健康备库，主库恢复后自动回切
+const neonSql: any = failoverClient
 export const unifiedDb = drizzle(neonSql, { schema: unifiedSchema })
 
 // 导出具体的表引用 (向后兼容)
@@ -78,21 +77,21 @@ export const {
   groupChats,
   mediaPlatforms,
   projectsList,
-
-  // 客户端崩溃日志相关表
-  clientCrashReports,
 } = unifiedSchema
 
-// 数据库健康检查函数
+// 数据库健康检查函数（通过故障转移代理，任一健康库可用即视为健康）
 export async function checkUnifiedDbHealth(): Promise<boolean> {
   try {
     await neonSql`SELECT 1`
     return true
   } catch (error) {
-    console.error('Unified database health check failed:', error)
+    console.error('Unified database health check failed (all candidates unavailable):', error)
     return false
   }
 }
+
+export { getFailoverStatus, runFailoverHealthCheck }
+export type { FailoverStatus, DbCandidateState } from './db-failover'
 
 // 获取数据库统计信息
 export async function getDatabaseStats() {
@@ -174,7 +173,7 @@ export async function checkMigrationStatus() {
       'software_activations', 'device_connections', 'behavior_stats'
     ]
     
-    const existingTables = tables.map(t => t.table_name)
+    const existingTables = (tables as Array<{ table_name: string }>).map(t => t.table_name)
     const missingTables = expectedTables.filter(t => !existingTables.includes(t))
     
     return {
@@ -252,10 +251,11 @@ let connectionStatus = {
   consecutiveFailures: 0
 }
 
-// 定期健康检查
+// 定期健康检查（借助 failover 探测，主库恢复会自动回切）
 setInterval(async () => {
-  const isHealthy = await checkUnifiedDbHealth()
-  
+  const status = await runFailoverHealthCheck().catch(() => null)
+  const isHealthy = status ? status.candidates.some((c) => c.healthy) : await checkUnifiedDbHealth()
+
   if (isHealthy) {
     connectionStatus.isConnected = true
     connectionStatus.consecutiveFailures = 0
@@ -263,9 +263,9 @@ setInterval(async () => {
     connectionStatus.isConnected = false
     connectionStatus.consecutiveFailures++
   }
-  
+
   connectionStatus.lastCheck = new Date()
-  
+
   // 如果连续失败超过3次，记录警告
   if (connectionStatus.consecutiveFailures >= 3) {
     console.warn(`Database connection unstable: ${connectionStatus.consecutiveFailures} consecutive failures`)

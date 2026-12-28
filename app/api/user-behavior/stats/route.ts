@@ -8,8 +8,7 @@ import {
   unifiedDb as userBehaviorDb,
   softwareUsage,
   deviceConnections,
-  activationCodes,
-  clientCrashReports
+  activationCodes
 } from '@/lib/unified-db-connection'
 import { eq, count, desc, and, gte, lte, sql } from 'drizzle-orm'
 import { corsResponse, handleOptions, validateApiKeyWithExpiration } from '@/lib/cors'
@@ -97,7 +96,6 @@ export async function GET(request: NextRequest) {
       vipActivatedResult,
       // 5. 客户端 IP 采样 (用于地域与运营商画像)
       usageIpsResult,
-      crashIpsResult,
       // 6. 操作系统平台维度 (windows/macos/linux/android)
       osDistributionResult,
       osRetentionResult
@@ -279,13 +277,6 @@ export async function GET(request: NextRequest) {
         .where(sql`${softwareUsage.clientIp} IS NOT NULL`)
         .limit(200),
 
-      // 采样客户端崩溃报告中的 IP 作为画像补充
-      userBehaviorDb
-        .select({ clientIp: clientCrashReports.clientIp })
-        .from(clientCrashReports)
-        .where(sql`${clientCrashReports.clientIp} IS NOT NULL`)
-        .limit(200),
-
       // OS 平台分布：各平台设备数与使用量
       userBehaviorDb
         .select({
@@ -430,10 +421,9 @@ export async function GET(request: NextRequest) {
     }
 
     // 处理 IP 解析与地域/运营商分布
-    const rawIps = [
-      ...usageIpsResult.map(r => r.clientIp),
-      ...crashIpsResult.map(r => r.clientIp)
-    ].filter((ip): ip is string => Boolean(ip && ip.trim()))
+    const rawIps = usageIpsResult
+      .map(r => r.clientIp)
+      .filter((ip): ip is string => Boolean(ip && ip.trim()))
 
     const provinceCounts: Record<string, number> = {}
     const ispCounts: Record<string, number> = {}

@@ -24,6 +24,10 @@
   "dependencies": {
     "@hono/node-server": "^1.17.1",
     "@hookform/resolvers": "^5.2.2",
+    "@neon/config": "^1.20.0",
+    "@neon/env": "^2.2.1",
+    "@neon/realtime": "^0.3.1",
+    "@neon/realtime-react": "^0.3.0",
     "@neondatabase/serverless": "^1.0.1",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
@@ -80,6 +84,7 @@
     "tailwindcss-animate": "^1.0.7",
     "ua-parser-js": "^2.0.7",
     "uuid": "^11.1.0",
+    "ws": "^8.23.4",
     "zod": "^4.3.6"
   },
   "devDependencies": {

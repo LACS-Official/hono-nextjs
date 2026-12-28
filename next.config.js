@@ -2,6 +2,8 @@ const packageVersion = require('./package.json').version
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // 允许通过环境变量指定构建输出目录（便于诊断 .next 句柄占用或并行构建）
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   // 统一版本号来源，避免 health/stats 等端点硬编码旧版本
   env: {
     NEXT_PUBLIC_APP_VERSION: packageVersion,

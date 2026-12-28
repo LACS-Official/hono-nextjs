@@ -149,3 +149,9 @@ scripts/
 
 # WorkBuddy workspace data
 .workbuddy/
+.neon
+
+# 本地数据库备份（含业务数据，不入库）
+backups/
+# 一次性运维脚本
+optimize-software.cjs

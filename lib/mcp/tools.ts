@@ -1,10 +1,10 @@
 /**
  * LACS API 的 MCP 工具集（供本地 agent 连上来操作、管理数据）。
  *
- * 只读工具覆盖：软件与版本、公告（含草稿）、激活码状态、激活码统计、使用/连接统计、崩溃聚合。
+ * 只读工具覆盖：软件与版本、公告（含草稿）、激活码状态、激活码统计、使用/连接统计。
  * 写工具分两组，均须带一次性确认令牌（lacs_request_confirmation）：
  *   - 数据管理：公告增删改、版本发布/修改/删除、软件新增与信息修改
- *   - 运营维护：批量生成卡密、标记崩溃报告处理状态
+ *   - 运营维护：批量生成卡密
  *
  * 约定：工具返回文本型 JSON（AI 更好解析），只输出必要字段；
  * 邮箱等个人信息一律脱敏，参数值不进日志。
@@ -20,7 +20,6 @@ import {
   appUsers,
   softwareUsage,
   deviceConnections,
-  clientCrashReports,
 } from '@/lib/unified-db-connection'
 import { activationCodesDb, activationCodes } from '@/lib/activation-codes-db'
 import { argsHash, issueConfirmation } from './security'
@@ -378,56 +377,6 @@ const usageStats: McpTool = {
   },
 }
 
-const crashSummary: McpTool = {
-  name: 'lacs_crash_summary',
-  title: '崩溃聚合',
-  description: '按崩溃指纹聚合最近 N 天的客户端崩溃，返回次数最多的若干组。',
-  scope: 'read',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      days: { type: 'number', description: '统计窗口天数，1-90，默认 7' },
-      limit: { type: 'number', description: '返回组数，1-20，默认 10' },
-      status: {
-        type: 'string',
-        enum: ['unresolved', 'investigating', 'resolved', 'ignored'],
-        description: '按处理状态过滤，默认全部',
-      },
-    },
-    additionalProperties: false,
-  },
-  schema: z
-    .object({
-      days: z.number().int().min(1).max(90).optional(),
-      limit: z.number().int().min(1).max(20).optional(),
-      status: z.enum(['unresolved', 'investigating', 'resolved', 'ignored']).optional(),
-    })
-    .strict(),
-  handler: async (args) => {
-    const since = daysAgo(args.days ?? 7)
-    const conditions = [gte(clientCrashReports.createdAt, since)]
-    if (args.status) conditions.push(eq(clientCrashReports.status, args.status))
-
-    const rows = await unifiedDb
-      .select({
-        crashHash: clientCrashReports.crashHash,
-        errorType: sql<string>`min(${clientCrashReports.errorType})`,
-        message: sql<string>`left(min(${clientCrashReports.errorMessage}), 200)`,
-        versions: sql<string>`string_agg(distinct ${clientCrashReports.appVersion}, ', ')`,
-        platforms: sql<string>`string_agg(distinct ${clientCrashReports.osName}, ', ')`,
-        occurrences: sql<number>`count(*)::int`,
-        lastSeenAt: sql<string>`max(${clientCrashReports.createdAt})`,
-      })
-      .from(clientCrashReports)
-      .where(and(...conditions))
-      .groupBy(clientCrashReports.crashHash)
-      .orderBy(desc(sql`count(*)`))
-      .limit(args.limit ?? 10)
-
-    return ok({ windowDays: args.days ?? 7, groups: rows })
-  },
-}
-
 // ---------------------------------------------------------------------------
 // 写工具（需 write scope + 一次性确认令牌）
 // ---------------------------------------------------------------------------
@@ -517,50 +466,6 @@ const createActivationCodes: McpTool = {
       expiresAt,
       codes: created,
       warning: '卡密只在此处返回一次，请立即妥善保存。',
-    })
-  },
-}
-
-const setCrashStatus: McpTool = {
-  name: 'lacs_set_crash_status',
-  title: '标记崩溃处理状态',
-  description: '按崩溃指纹批量更新处理状态。必须携带 confirmToken；单次最多 20 个指纹。',
-  scope: 'write',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      crashHashes: {
-        type: 'array',
-        items: { type: 'string' },
-        description: '崩溃指纹（crashHash）数组，1-20 个',
-      },
-      status: {
-        type: 'string',
-        enum: ['unresolved', 'investigating', 'resolved', 'ignored'],
-        description: '目标状态',
-      },
-      confirmToken: confirmTokenProperty,
-    },
-    required: ['crashHashes', 'status', 'confirmToken'],
-    additionalProperties: false,
-  },
-  schema: z
-    .object({
-      crashHashes: z.array(z.string().min(8).max(64)).min(1).max(20),
-      status: z.enum(['unresolved', 'investigating', 'resolved', 'ignored']),
-      confirmToken: z.string().min(10).max(128).optional(),
-    })
-    .strict(),
-  handler: async (args) => {
-    const rows = await unifiedDb
-      .update(clientCrashReports)
-      .set({ status: args.status })
-      .where(inArray(clientCrashReports.crashHash, args.crashHashes))
-      .returning({ id: clientCrashReports.id, crashHash: clientCrashReports.crashHash })
-    return ok({
-      updated: rows.length,
-      status: args.status,
-      crashHashes: Array.from(new Set(rows.map((r) => r.crashHash))),
     })
   },
 }
@@ -1183,7 +1088,6 @@ const requestConfirmation: McpTool = {
           'lacs_create_software',
           'lacs_update_software',
           'lacs_create_activation_codes',
-          'lacs_set_crash_status',
         ],
         description: '要执行的写工具名',
       },
@@ -1208,7 +1112,6 @@ const requestConfirmation: McpTool = {
         'lacs_create_software',
         'lacs_update_software',
         'lacs_create_activation_codes',
-        'lacs_set_crash_status',
       ]),
       args: z.record(z.string(), z.unknown()),
     })
@@ -1241,7 +1144,6 @@ export const WRITE_TOOLS: Record<string, McpTool> = {
   [createSoftware.name]: createSoftware,
   [updateSoftware.name]: updateSoftware,
   [createActivationCodes.name]: createActivationCodes,
-  [setCrashStatus.name]: setCrashStatus,
 }
 
 export const MCP_TOOLS: McpTool[] = [
@@ -1252,7 +1154,6 @@ export const MCP_TOOLS: McpTool[] = [
   activationCodeStatus,
   activationStats,
   usageStats,
-  crashSummary,
   requestConfirmation,
   createAnnouncement,
   updateAnnouncement,
@@ -1263,7 +1164,6 @@ export const MCP_TOOLS: McpTool[] = [
   createSoftware,
   updateSoftware,
   createActivationCodes,
-  setCrashStatus,
 ]
 
 export function findTool(name: string): McpTool | undefined {

@@ -19,7 +19,6 @@
 import { NextRequest } from 'next/server'
 import { findTool, describeTools } from '@/lib/mcp/tools'
 import {
-  MCP_PROTOCOL_VERSION,
   renderInitialize,
   renderToolsList,
   renderToolCallError,
@@ -358,5 +357,3 @@ function stripConfirmToken(args: Record<string, unknown>): Record<string, unknow
   const { confirmToken, ...rest } = args as Record<string, unknown>
   return rest
 }
-
-export const _protocolVersion = MCP_PROTOCOL_VERSION

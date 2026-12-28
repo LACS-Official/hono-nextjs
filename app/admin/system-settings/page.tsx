@@ -40,6 +40,8 @@ import {
   HeartPulse
 } from 'lucide-react'
 
+import NeonRealtimePanel from '@/components/NeonRealtimePanel'
+import DbFailoverPanel from '@/components/DbFailoverPanel'
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -2579,6 +2581,29 @@ export default function SystemSettingsPage() {
                     )}
                   </Button>
                 </div>
+              </CardContent>
+            </Card>
+
+            {/* 卡片 3.4: Neon Realtime 实时订阅 */}
+            <NeonRealtimePanel />
+
+            {/* 卡片 3.4.1: 多数据库自动故障转移 */}
+            <Card className="rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-sm">
+              <CardHeader className="pb-3 border-b border-black/[0.05] dark:border-white/[0.06]">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-500/10">
+                      <RefreshCw className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-sm font-semibold">多数据库自动故障转移</CardTitle>
+                      <p className="text-[11px] text-gray-500">主库 402 / 断连自动切换备库，恢复后自动回切</p>
+                    </div>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-4">
+                <DbFailoverPanel />
               </CardContent>
             </Card>
 

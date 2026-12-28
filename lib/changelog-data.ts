@@ -10,9 +10,35 @@ export interface ChangelogRelease {
 
 export const changelogData: ChangelogRelease[] = [
   {
+    version: 'v1.5.0',
+    date: '2026-12-28',
+    isLatest: true,
+    tagline: '多库自动故障转移、每日自动备份与全面安全加固',
+    summary: '相比 v1.4.0，本次围绕「数据高可用 + 安全合规 + 本地 Agent 自动化」完成大版本升级：上线 Neon 业务主库多库自动故障转移与 Webhook 告警、每日自动备份，接入 Neon Realtime、MCP 服务与夸克网盘归档调度，全面封堵 2FA/登录/安全入口/激活码/登录日志等越权与爆破漏洞，并下线崩溃日志监控。',
+    features: [
+      '多数据库自动故障转移：业务主库（Neon）遇 402/断连/超时自动切健康备库，恢复后每分钟自动回切，业务 SQL 错误不误切换；配置持久化于 system_settings 并支持 PostgREST / PostgreSQL 双通道读取',
+      '数据库自动备份：每日首次保活调用自动备份 public 全表快照（JSON+gzip+sha256），支持手动立即备份、保留最近 14 份、多级存储（Supabase Storage / 独立备库备份表 / 本地磁盘）与备份历史面板',
+      '故障转移 Webhook 告警：主库不可用自动切换、主库恢复回切、全部候选库不可用三类事件推送，带节流防止刷屏',
+      'MCP 服务：支持本地 Agent 管理业务数据，新增面板总开关、数据库存储的访问密钥（面板生成管理）与 lacs_create_software 工具',
+      'Neon Realtime 实时订阅面板：管理员会话或 API Key 签发能力后可实时订阅 software 表变更',
+      '夸克网盘归档调度：安装包自动归档至指定目录，支持 FID 动态解析、幂等建目录、下载重试/超时与配置存系统设置库，配套 Windows 常驻启停与开机自启脚本',
+      '安全入口与登录改造：新增服务端 /api/auth/login 预检与登录失败/IP 防御，安全入口改为签名 Cookie，不再向前端返回明文入口码',
+      '2FA 全链路加固：setup/verify-binding/disable/status/verify-login 均需管理员会话，绑定使用服务端 HMAC 一次性令牌，登录强制 lacs_2fa 门禁'
+    ],
+    improvements: [
+      '硬性规则：Supabase 仅用于 Auth/系统设置/配置存储，永久禁止作为业务数据主库/备库；配置归一化、运行时、切换/保存操作全部强制拦截（返回 409）',
+      '修复配置读取失败时回退环境变量导致主库指向已 402 旧 Neon 的问题：多键名 Supabase 读取 + PostgreSQL 直连兜底，并在面板展示读取通道与错误诊断',
+      '激活码验证接口新增每 IP 频率限制与连续失败锁定，统一错误文案且不再泄露激活码元数据；登录日志接口改为管理员鉴权并由服务端推导身份/IP',
+      '删除可被滥用的 record-login-success / record-login-failure 与 entrance-status 接口；客户端 IP 解析只信任最右可信代理跳数',
+      '统一业务库驱动为 drizzle-orm/node-postgres，激活码、IP 地理与系统平台统计全部接入故障转移连接池',
+      '取消 Supabase 业务表自动初始化逻辑（业务数据已固定由 Neon 等独立数据库承载），同步精简面板与脚本',
+      '移除崩溃日志监控：下线崩溃上报/遥测接口、管理页、相关数据模块与 MCP 工具，聚焦核心业务',
+      '版本号统一升至 v1.5.0：package.json、更新日志数据、CHANGELOG.md、首页、更新日志页、侧边栏与 README 同步更新'
+    ]
+  },
+  {
     version: 'v1.4.0',
     date: '2026-11-26',
-    isLatest: true,
     tagline: '安全加固与批量操作能力升级',
     summary: '修复管理 API Key 泄露、鉴权缺失与输入清洗失效等安全隐患，补齐审计日志筛选与访问量分析等缺陷，并上线完整版版本对比、激活码批量操作与排名导出等增强功能。',
     features: [

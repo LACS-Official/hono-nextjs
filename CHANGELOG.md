@@ -9,7 +9,35 @@
 
 ---
 
-## [v1.4.0] - 2026-11-26 (当前版本)
+## [v1.5.0] - 2026-12-28 (当前版本)
+### ✨ 新增功能 (Features)
+- **多数据库自动故障转移**：
+  - 业务主库固定为 Neon 等独立业务数据库，遇 402 配额超限 / 断连 / 超时 / 资源耗尽自动切换到健康备库，主库恢复后每分钟自动回切；业务 SQL 错误不误触发切换。
+  - 故障转移配置持久化于 `system_settings.db_failover_config`，支持 PostgREST（多键名兼容）与 PostgreSQL 直连双通道读写，读取失败自动回退环境变量；管理面板支持状态查看、立即探测、重新读取配置、设为主库与保存配置。
+  - 硬性规则：**Supabase 仅用于 Auth / 系统设置 / 配置存储，永久禁止作为业务数据主库或备库**；配置归一化、运行时构建、切换与保存均强制拦截（API 返回 409）。
+- **故障转移 Webhook 告警**：主库不可用自动切换、主库恢复回切、全部候选数据库不可用三类事件推送，带节流避免刷屏。
+- **数据库自动备份**：
+  - 每日首次调用保活定时任务时自动执行一次，也支持后台「立即备份」手动触发与 `/api/cron/db-backup` 单独调度。
+  - 导出 public 全部基表结构与数据为 JSON 快照，gzip 压缩并计算 sha256。
+  - 多级存储：Supabase Storage（需真正 `service_role` 密钥）→ 独立业务备库 `_lacs_db_backups` → Supabase 备份表 `_lacs_db_backups`（仅存快照，不参与业务读写）→ 本地磁盘；默认保留最近 14 份，历史记录写入 `system_settings.db_backup_history`。
+- **MCP 服务**：支持本地 Agent 检索与管理业务数据，新增系统设置面板总开关、存于数据库的访问密钥（面板生成/管理）以及 `lacs_create_software` 工具。
+- **Neon Realtime 实时订阅面板**：管理员会话或 API Key 签发能力后，实时订阅 `software` 表变更并展示。
+- **夸克网盘归档调度**：安装包自动归档至指定目录，支持目标目录配置、FID 动态解析、幂等建目录、下载 3 次重试与 60s 超时、CLI 错误 stdout 提取、配置存系统设置库；配套 Windows 常驻启停与开机自启脚本。
+- **安全入口与登录改造**：新增服务端 `/api/auth/login` 预检、管理员白名单与登录失败/IP 防御；安全入口改为 httpOnly 签名 Cookie，不再向前端返回明文入口码。
+- **2FA 全链路加固**：`setup` / `verify-binding` / `disable` / `status` / `verify-login` 全部要求管理员会话，绑定使用服务端 HMAC 一次性令牌，登录流程强制 `lacs_2fa` 门禁。
+
+### 🛠️ 优化与修复 (Fixes & Improvements)
+- **修复主库误指向 402 旧 Neon**：Supabase 配置读取兼容多种环境变量键名，REST 不可用时回退 PostgreSQL 直连读取 `system_settings`，面板展示读取通道与失败诊断。
+- **激活码验证防爆破**：每 IP 10 次/分钟限流 + 连续失败锁定 15 分钟，失败统一返回「激活码无效或不可用」且不再返回任何元数据。
+- **登录日志与公开接口收口**：`/api/login-logs` POST 改为管理员鉴权并由服务端推导身份/IP；删除可被滥用的 `record-login-success` / `record-login-failure` 与 `entrance-status` 接口；客户端 IP 仅信任最右可信代理跳数。
+- **统一业务库驱动**：`unified-db-connection.ts`、`activation-codes-db.ts` 改用 `drizzle-orm/node-postgres`，IP 地理与系统平台统计接入故障转移连接池。
+- **停用 Supabase 业务表自动初始化**：业务数据固定由独立业务数据库承载，移除相关 bootstrap 依赖并同步精简面板与配置脚本。
+- **离线崩溃日志监控**：下线 `/admin/crash-reports`、崩溃上报与遥测接口、相关数据模块及 MCP 工具，聚焦核心业务。
+- **版本号统一升至 v1.5.0**：`package.json`、`CHANGELOG.md`、`lib/changelog-data.ts`、首页、更新日志页、侧边栏与 README 同步更新。
+
+---
+
+## [v1.4.0] - 2026-11-26
 ### 🔒 安全加固 (Security)
 - **消除管理 API Key 浏览器泄露**：移除全部前端组件的 `NEXT_PUBLIC_API_KEY` 请求头（共 11 处），相关端点统一改用 Supabase 会话 Cookie 鉴权；新增服务端检测，当 `NEXT_PUBLIC_API_KEY` 与 `API_KEY` 同值时输出高危告警。
 - **API Key 漏配 fail-closed**：生产环境未配置 `API_KEY` 时不再静默放行，改为拒绝请求，避免受保护的管理端点裸奔。

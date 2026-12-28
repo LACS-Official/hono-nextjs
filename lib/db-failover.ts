@@ -19,9 +19,11 @@ import {
   DB_FAILOVER_STORAGE_LABEL,
   envFallbackConfig,
   loadDbFailoverConfig,
+  loadDbFailoverConfigDetailed,
   maskConnectionString,
   parseDbEndpoint,
   saveDbFailoverConfig,
+  type ConfigLoadVia,
   type DbCandidateConfig,
   type DbFailoverConfig,
 } from './db-failover-config'
@@ -64,6 +66,10 @@ export interface FailoverStatus {
   configStorage: string
   configUpdatedAt: string | null
   configLoadedAt: string | null
+  /** 最近一次从 Supabase 读取配置的通道（rest | pg），读取失败时为 null */
+  configLoadVia: ConfigLoadVia | null
+  /** 最近一次读取 Supabase 配置失败的原因（供面板诊断；走环境变量兜底时尤其有用） */
+  configError: string | null
   bootstrap: BootstrapState
   candidates: DbCandidateState[]
   inactiveCandidates: Array<{ id: string; name: string; host: string; database: string; note?: string }>
@@ -104,11 +110,15 @@ interface FailoverRuntime {
   configPrimaryId: string | null
   configSource: 'supabase' | 'env' | 'none'
   configUpdatedAt: string | null
+  configLoadVia: ConfigLoadVia | null
+  configLoadError: string | null
   loadedAt: number
   loadingPromise: Promise<void> | null
   bootstrap: BootstrapState
   bootstrapSignature: string
   timerStarted: boolean
+  /** 告警节流：key -> 上次发送时间戳，避免同一故障每分钟刷屏 */
+  alertThrottle: Record<string, number>
 }
 
 const GLOBAL_KEY = '__lacs_db_failover_v2__'
@@ -125,11 +135,14 @@ if (!g[GLOBAL_KEY]) {
     configPrimaryId: null,
     configSource: 'none',
     configUpdatedAt: null,
+    configLoadVia: null,
+    configLoadError: null,
     loadedAt: 0,
     loadingPromise: null,
     bootstrap: { status: 'idle', checkedAt: null },
     bootstrapSignature: '',
     timerStarted: false,
+    alertThrottle: {},
   }
 }
 const rt = g[GLOBAL_KEY]!
@@ -197,15 +210,99 @@ function markSuccess(idx: number) {
   c.lastCheck = new Date().toISOString()
 }
 
+/** 告警节流：同一 key 在 windowMs 内仅发送一次 */
+function shouldSendAlert(key: string, windowMs = 5 * 60_000): boolean {
+  const now = Date.now()
+  const last = rt.alertThrottle[key] || 0
+  if (now - last < windowMs) return false
+  rt.alertThrottle[key] = now
+  return true
+}
+
+/**
+ * 数据库故障转移告警（复用项目现有 Webhook 通道：企业微信/钉钉/飞书/Discord/Slack/通用）。
+ * - 仅在系统设置已开启 Webhook 通知并配置了地址时发送；
+ * - 通过 system_error 事件通道发送（同时在 Webhook 配置里属于「系统严重异常」告警），
+ *   并使用 customConfig 绕过事件订阅列表差异，确保数据库级故障一定送达；
+ * - 失败不影响主流程，不阻塞业务查询。
+ */
+async function sendFailoverAlert(params: {
+  key: string
+  title: string
+  content: string
+  fields?: Record<string, string | number | boolean | undefined | null>
+  windowMs?: number
+}): Promise<void> {
+  if (!shouldSendAlert(params.key, params.windowMs)) return
+  try {
+    const { initSystemConfigFromDb } = await import('./system-config-sync')
+    await initSystemConfigFromDb().catch(() => {})
+    const { getWebhookConfig, sendWebhookNotification } = await import('./webhook-service')
+    const config = getWebhookConfig()
+    if (!config.enabled || !config.url) return
+    await sendWebhookNotification({
+      event: 'system_error',
+      title: params.title,
+      content: params.content,
+      fields: params.fields,
+      customConfig: {
+        enabled: config.enabled,
+        url: config.url,
+        secret: config.secret,
+        platform: config.platform,
+        events: config.events,
+      },
+    })
+  } catch (err) {
+    console.warn('[db-failover] 发送告警通知失败:', (err as Error)?.message || err)
+  }
+}
+
 function switchTo(idx: number, reason: string) {
   if (idx === rt.activeIndex || !rt.candidates[idx]) return
-  const from = rt.candidates[rt.activeIndex]?.name || rt.candidates[rt.activeIndex]?.host || '无'
+  const prevIdx = rt.activeIndex
+  const from = rt.candidates[prevIdx]?.name || rt.candidates[prevIdx]?.host || '无'
   const to = rt.candidates[idx]?.name || rt.candidates[idx]?.host
+  const fromHost = rt.candidates[prevIdx]?.host || 'unknown'
+  const toHost = rt.candidates[idx]?.host || 'unknown'
+  const fromError = rt.candidates[prevIdx]?.lastError || ''
   rt.activeIndex = idx
   rt.switchCount += 1
   rt.lastSwitchAt = new Date().toISOString()
   rt.lastSwitchReason = `${from} -> ${to}: ${reason}`
   console.warn(`[db-failover] 切换数据库 ${rt.lastSwitchReason}`)
+
+  const time = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
+  if (idx === 0) {
+    // 回切到主库（主库已恢复）
+    void sendFailoverAlert({
+      key: `db-recovered:${toHost}`,
+      title: '【数据库恢复】主库已恢复，已自动回切',
+      content: `主库（${to}）已恢复可用，系统已从备库（${from}）自动回切到主库。`,
+      fields: {
+        '主库': `${to} (${toHost})`,
+        '原活跃库': `${from} (${fromHost})`,
+        '切换原因': reason,
+        '时间': time,
+      },
+    })
+  } else {
+    // 从主库或其它候选切到备库（主库不可用）
+    void sendFailoverAlert({
+      key: `db-failover:${toHost}`,
+      title: '【数据库告警】主库不可用，已自动切换备库',
+      content: `数据库 ${from} 不可用（${fromError || reason}），系统已自动切换到备库 ${to}，业务读写继续可用。`,
+      fields: {
+        '故障库': `${from} (${fromHost})`,
+        '已切换至': `${to} (${toHost})`,
+        '切换原因': reason,
+        '错误信息': fromError || '—',
+        '时间': time,
+        '恢复策略': '主库恢复后每分钟自动回切',
+      },
+      windowMs: 60_000,
+    })
+  }
 }
 
 function applyConfig(config: DbFailoverConfig, source: 'supabase' | 'env') {
@@ -317,15 +414,30 @@ async function ensureRuntime(force = false): Promise<void> {
     let cfg: DbFailoverConfig | null = null
     let source: 'supabase' | 'env' = 'supabase'
     try {
-      cfg = await loadDbFailoverConfig()
-      if (!cfg) {
+      const result = await loadDbFailoverConfigDetailed()
+      if (result.config) {
+        cfg = result.config
+        rt.configLoadVia = result.via
+        rt.configLoadError = null
+      } else {
+        rt.configLoadVia = null
+        rt.configLoadError = result.error || 'Supabase 未返回可用的多库配置'
+        console.warn('[db-failover] 读取 Supabase 多库配置失败:', rt.configLoadError)
+        if (rt.candidates.length) {
+          // 已有内存配置：优先保留，避免一次网络抖动就回退到旧的环境变量候选项
+          rt.loadedAt = Date.now()
+          return
+        }
         cfg = envFallbackConfig()
         source = 'env'
       }
     } catch (err) {
-      console.warn('[db-failover] 读取 Supabase 多库配置失败:', (err as Error)?.message || err)
-      if (rt.candidates.length && !force) {
-        // 保留内存中上一份可用配置
+      const msg = String((err as Error)?.message || err)
+      rt.configLoadVia = null
+      rt.configLoadError = msg.slice(0, 400)
+      console.warn('[db-failover] 读取 Supabase 多库配置异常:', msg)
+      if (rt.candidates.length) {
+        /* 保留内存中上一份可用配置 */
         rt.loadedAt = Date.now()
         return
       }
@@ -458,6 +570,31 @@ export class FailoverPool extends Pool {
 
 export const failoverPool: Pool = new FailoverPool() as unknown as Pool
 
+/**
+ * 在「非当前活跃」的候选库上执行操作（用于将备份写入独立备库，避免与主库同库存储）。
+ * 会依次尝试所有非活跃候选，任一成功即返回；失败错误原样记录。
+ */
+export async function runOnInactiveCandidate<T>(
+  fn: (pool: Pool, candidate: { id: string; name: string; host: string }) => Promise<T>
+): Promise<T> {
+  await ensureRuntime()
+  if (rt.candidates.length < 2) throw new Error('未配置独立备库（候选库少于 2 个）')
+  let lastErr: unknown = null
+  for (let idx = 0; idx < rt.candidates.length; idx++) {
+    if (idx === rt.activeIndex) continue
+    const cand = rt.candidates[idx]
+    if (!cand || !cand.enabled) continue
+    try {
+      const out = await fn(cand.pool, { id: cand.id, name: cand.name, host: cand.host })
+      markSuccess(idx)
+      return out
+    } catch (err) {
+      lastErr = err
+    }
+  }
+  throw lastErr || new Error('没有可用的独立备库')
+}
+
 /** 主动探测所有启用候选库；主库恢复后自动回切，主库失败时切到健康备库 */
 export async function runFailoverHealthCheck(opts: { reload?: boolean } = {}): Promise<FailoverStatus> {
   await ensureRuntime(Boolean(opts.reload))
@@ -484,11 +621,37 @@ export async function runFailoverHealthCheck(opts: { reload?: boolean } = {}): P
     })
   )
 
+  let switchedThisRound = false
   if (rt.candidates[0]?.healthy && rt.activeIndex !== 0) {
     switchTo(0, '主库已恢复，自动回切')
+    switchedThisRound = true
   } else if (!rt.candidates[rt.activeIndex]?.healthy) {
     const firstHealthy = rt.candidates.findIndex((c) => c.healthy)
-    if (firstHealthy >= 0) switchTo(firstHealthy, '当前活跃库不可用，切换至健康库')
+    if (firstHealthy >= 0) {
+      switchTo(firstHealthy, '当前活跃库不可用，切换至健康库')
+      switchedThisRound = true
+    }
+  }
+
+  // 所有候选库都不可用（无法切换）：发送严重告警（5 分钟节流）
+  if (rt.candidates.length > 0 && rt.candidates.every((c) => !c.healthy)) {
+    void sendFailoverAlert({
+      key: 'db-all-down',
+      title: '【数据库严重告警】所有候选数据库均不可用',
+      content: '主库与全部备库均无法连接，业务读写可能已经失败，请立即检查各数据库服务商状态与配额。',
+      fields: {
+        '活跃库': `${rt.candidates[rt.activeIndex]?.name || '未知'} (${rt.candidates[rt.activeIndex]?.host || 'unknown'})`,
+        '错误摘要': rt.candidates
+          .map((c) => `${c.name}: ${(c.lastError || '不可用').slice(0, 80)}`)
+          .join(' | ')
+          .slice(0, 500),
+        '时间': new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }),
+        '已自动切换次数': rt.switchCount,
+      },
+      windowMs: 5 * 60_000,
+    })
+  } else if (!switchedThisRound && rt.candidates[0] && !rt.candidates[0].healthy && rt.activeIndex !== 0) {
+    // 主库不健康但活跃在备库（通常是此前已切换过）：不重复刷屏
   }
   return getFailoverStatus()
 }
@@ -521,6 +684,8 @@ export function getFailoverStatus(): FailoverStatus {
     configStorage: DB_FAILOVER_STORAGE_LABEL,
     configUpdatedAt: rt.configUpdatedAt,
     configLoadedAt: rt.loadedAt ? new Date(rt.loadedAt).toISOString() : null,
+    configLoadVia: rt.configLoadVia,
+    configError: rt.configLoadError,
     bootstrap: rt.bootstrap,
     candidates: rt.candidates.map((c, index) => ({
       id: c.id,
@@ -595,7 +760,12 @@ export async function switchPrimary(
     }
   }
 
-  const current = (await loadDbFailoverConfig()) || rt.rawConfig
+  let current: DbFailoverConfig | null = rt.rawConfig
+  try {
+    current = (await loadDbFailoverConfig()) || rt.rawConfig
+  } catch (err) {
+    console.warn('[db-failover] 切换主库时读取配置失败，使用内存配置:', (err as Error)?.message || err)
+  }
   if (!current) return { ok: false, error: '无法读取当前多库配置', status: getFailoverStatus() }
   const next: DbFailoverConfig = { primary: id, candidates: current.candidates }
   try {
@@ -623,7 +793,12 @@ export async function updateDbFailoverConfig(input: {
   candidates: Array<{ id: string; name?: string; url?: string; enabled?: boolean; note?: string }>
 }): Promise<FailoverStatus> {
   await ensureRuntime()
-  const current = (await loadDbFailoverConfig()) || rt.rawConfig
+  let current: DbFailoverConfig | null = rt.rawConfig
+  try {
+    current = (await loadDbFailoverConfig()) || rt.rawConfig
+  } catch (err) {
+    console.warn('[db-failover] 保存配置前读取失败，使用内存配置:', (err as Error)?.message || err)
+  }
   const existing = new Map((current?.candidates || []).map((c) => [c.id, c]))
   const merged: DbCandidateConfig[] = []
   const seen = new Set<string>()

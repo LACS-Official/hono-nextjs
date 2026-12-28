@@ -42,9 +42,29 @@ interface Status {
   configStorage: string
   configUpdatedAt: string | null
   configLoadedAt: string | null
+  configLoadVia?: 'rest' | 'pg' | null
+  configError?: string | null
   bootstrap: BootstrapState
   candidates: Candidate[]
   inactiveCandidates: Array<{ id: string; name: string; host: string; database: string; note?: string }>
+}
+
+interface BackupRecord {
+  id: string
+  createdAt: string
+  trigger: 'manual' | 'daily' | 'cron'
+  status: 'success' | 'failed'
+  tableCount?: number
+  rowCount?: number
+  rawSizeBytes?: number
+  sizeBytes?: number
+  sha256?: string
+  storage?: 'supabase-storage' | 'backup-db' | 'local'
+  location?: string
+  sourceHost?: string
+  sourceDatabase?: string
+  durationMs?: number
+  error?: string
 }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -53,12 +73,29 @@ const SOURCE_LABEL: Record<string, string> = {
   none: '未加载',
 }
 
+function formatBytes(n?: number): string {
+  if (!n && n !== 0) return '—'
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / 1024 / 1024).toFixed(2)} MB`
+}
+
+const TRIGGER_LABEL: Record<string, string> = {
+  manual: '手动',
+  daily: '每日自动',
+  cron: '定时任务',
+}
+
 export default function DbFailoverPanel() {
   const [status, setStatus] = useState<Status | null>(null)
   const [loading, setLoading] = useState(false)
   const [switchingId, setSwitchingId] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [messageTone, setMessageTone] = useState<'info' | 'error'>('info')
+  const [backupHistory, setBackupHistory] = useState<BackupRecord[]>([])
+  const [backupLoading, setBackupLoading] = useState(false)
+  const [backupMessage, setBackupMessage] = useState('')
+  const [backupError, setBackupError] = useState('')
 
   const load = useCallback(async (action: 'status' | 'probe' = 'status') => {
     setLoading(true)
@@ -76,9 +113,52 @@ export default function DbFailoverPanel() {
     }
   }, [])
 
+  const loadBackupHistory = useCallback(async () => {
+    try {
+      const res = await fetch('/api/cron/db-backup?history=1', { cache: 'no-store' })
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.success) {
+        setBackupHistory(Array.isArray(json.history) ? json.history : [])
+        setBackupError('')
+      } else {
+        setBackupError(json.error || `读取备份历史失败 (HTTP ${res.status})`)
+      }
+    } catch (e) {
+      setBackupError('读取备份历史失败：' + String((e as Error)?.message || e))
+    }
+  }, [])
+
+  const runBackupNow = useCallback(async () => {
+    setBackupLoading(true)
+    setBackupMessage('')
+    setBackupError('')
+    try {
+      const res = await fetch('/api/cron/db-backup', { method: 'POST' })
+      const json = await res.json().catch(() => ({}))
+      if (Array.isArray(json.history)) setBackupHistory(json.history)
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || json.data?.error || `备份失败 (HTTP ${res.status})`)
+      }
+      const rec: BackupRecord | undefined = json.data
+      setBackupMessage(
+        rec
+          ? `备份成功：${rec.tableCount ?? 0} 张表 / ${rec.rowCount ?? 0} 行，${formatBytes(rec.sizeBytes)}，位置 ${rec.location || '-'}`
+          : '备份成功'
+      )
+      // 备份后刷新历史
+      await loadBackupHistory()
+    } catch (e) {
+      setBackupError(String((e as Error)?.message || e))
+      await loadBackupHistory()
+    } finally {
+      setBackupLoading(false)
+    }
+  }, [loadBackupHistory])
+
   useEffect(() => {
     load('status')
-  }, [load])
+    loadBackupHistory()
+  }, [load, loadBackupHistory])
 
   const post = useCallback(async (payload: Record<string, unknown>, okText: string) => {
     try {
@@ -135,10 +215,25 @@ export default function DbFailoverPanel() {
       {status && (
         <div className="text-[11px] leading-relaxed text-gray-500">
           配置存储：{status.configStorage}
-          {status.configSource !== 'supabase' && (
+          {status.configSource === 'supabase' ? (
+            <span>
+              {' '}· 当前来源：Supabase 数据库配置
+              {status.configLoadVia ? `（读取通道：${status.configLoadVia === 'pg' ? '直连 PostgreSQL' : 'PostgREST'})` : ''}
+            </span>
+          ) : (
             <span className="text-amber-700"> · 当前来源：{SOURCE_LABEL[status.configSource] || status.configSource}</span>
           )}
           {status.configUpdatedAt && <span> · 更新于 {new Date(status.configUpdatedAt).toLocaleString('zh-CN')}</span>}
+        </div>
+      )}
+
+      {status && status.configSource !== 'supabase' && status.configError && (
+        <div className="rounded bg-amber-50 p-2 text-[11px] leading-relaxed text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+          读取 Supabase 多库配置失败：<span className="break-all font-mono">{status.configError}</span>
+          <div className="mt-1">
+            已临时使用环境变量兜底（优先使用 SYSTEM_SETTINGS_DATABASE_URL 指向的 Supabase 库）。
+            请确认环境变量 NEXT_PUBLIC_SUPABASE_URL 与 SUPABASE_SERVICE_KEY（或 ANON_KEY）可用，然后点击“重新读取配置”。
+          </div>
         </div>
       )}
 
@@ -271,6 +366,84 @@ export default function DbFailoverPanel() {
       <div className="text-[11px] leading-relaxed text-gray-500">
         主库配额超限（402）、断连或超时时自动切到健康备库，主库恢复后每分钟自动回切；业务 SQL 错误不会误触发切换。
         主库为 Supabase 时，首次接入会自动创建缺失的业务表。配置与主库选择均持久化在 Supabase，不依赖环境变量。
+        主库不可用 / 自动切换 / 恢复回切时会通过系统设置的 Webhook 机器人推送告警。
+      </div>
+
+      {/* ---------------- 数据自动备份 ---------------- */}
+      <div className="mt-4 border-t border-gray-200 pt-3 dark:border-white/10">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-medium">数据自动备份</div>
+            <div className="text-[11px] text-gray-500">
+              备份对象为当前活跃业务库（主库不可用时自动取健康备库）；保活定时任务每日首次调用时自动执行一次，也可手动立即备份（默认保留最近 14 份）。
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={runBackupNow}
+            disabled={backupLoading}
+            className="rounded border px-3 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:hover:bg-white/10"
+          >
+            {backupLoading ? '备份中…' : '立即备份'}
+          </button>
+        </div>
+
+        {backupMessage && <div className="text-xs text-green-700">{backupMessage}</div>}
+        {backupError && <div className="text-xs text-red-600">{backupError}</div>}
+
+        {backupHistory.length > 0 ? (
+          <div className="max-h-40 mt-2 overflow-auto rounded border border-gray-200 dark:border-white/10">
+            <table className="w-full text-left text-[11px]">
+              <thead className="bg-gray-50 text-gray-600 dark:bg-white/5 dark:text-gray-300">
+                <tr>
+                  <th className="px-2 py-1">时间</th>
+                  <th className="px-2 py-1">触发</th>
+                  <th className="px-2 py-1">状态</th>
+                  <th className="px-2 py-1">表/行</th>
+                  <th className="px-2 py-1">大小</th>
+                  <th className="px-2 py-1">存储位置</th>
+                </tr>
+              </thead>
+              <tbody>
+                {backupHistory.slice(0, 8).map((b) => (
+                  <tr key={b.id} className="border-t border-gray-100 dark:border-white/5">
+                    <td className="px-2 py-1 whitespace-nowrap">{new Date(b.createdAt).toLocaleString('zh-CN')}</td>
+                    <td className="px-2 py-1 whitespace-nowrap">{TRIGGER_LABEL[b.trigger] || b.trigger}</td>
+                    <td className="px-2 py-1 whitespace-nowrap">
+                      <span className={b.status === 'success' ? 'text-green-600' : 'text-red-600'}>
+                        {b.status === 'success' ? '● 成功' : '● 失败'}
+                      </span>
+                      {b.error && (
+                        <div className="max-w-[180px] truncate text-[10px] text-gray-400" title={b.error}>
+                          {b.error}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-2 py-1 whitespace-nowrap">
+                      {b.tableCount ?? '—'} / {b.rowCount ?? '—'}
+                    </td>
+                    <td className="px-2 py-1 whitespace-nowrap">{formatBytes(b.sizeBytes)}</td>
+                    <td className="px-2 py-1">
+                      <div className="max-w-[220px] truncate font-mono text-[10px] text-gray-500" title={b.location || ''}>
+                        {b.location || (b.status === 'failed' ? '—' : '')}
+                      </div>
+                      {b.storage === 'backup-db' && (
+                        <div className="text-[10px] text-emerald-600">备库存储（与主库隔离）</div>
+                      )}
+                      {b.storage === 'local' && (
+                        <div className="text-[10px] text-amber-600">本地磁盘（非 Vercel 持久化，建议配置 SUPABASE_SERVICE_ROLE_KEY 使用云存储）</div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="mt-2 rounded bg-gray-50 p-2 text-[11px] text-gray-500 dark:bg-white/5">
+            暂无备份记录。点击「立即备份」即可生成第一份业务库快照；自动备份会随保活定时任务每日执行。
+          </div>
+        )}
       </div>
     </div>
   )

@@ -14,8 +14,7 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase-client'
-import { authenticateRequest, isAuthorizedAdmin } from '@/lib/auth'
-import { initSystemConfigFromDb } from '@/lib/system-config-sync'
+import { verifyCronAuth } from '@/lib/cron-auth'
 import {
   sendWebhookNotification,
   WebhookPlatform,
@@ -28,79 +27,6 @@ export async function OPTIONS(request: NextRequest) {
   const origin = request.headers.get('Origin')
   const userAgent = request.headers.get('User-Agent')
   return handleOptions(origin, userAgent)
-}
-
-interface CronAuthResult {
-  authorized: boolean
-  authType?: 'cron_secret' | 'api_key' | 'vercel_cron' | 'admin_session'
-  error?: string
-  notice?: string
-}
-
-/**
- * 校验定时任务访问权限（逻辑与 github-sync 保持一致，确保统一的鉴权口径）
- * 1. 外部定时调度 (1Panel / Linux crontab / cURL):
- *    - Query:  ?token=xxx / ?secret=xxx / ?cron_secret=xxx / ?key=xxx
- *    - Header: Authorization: Bearer xxx / X-Cron-Secret: xxx / X-API-Key: xxx
- * 2. Vercel Cron 原生调度: Header x-vercel-cron === 'true'
- * 3. 管理后台已登录管理员: Session Cookie
- */
-async function verifyCronAuth(request: NextRequest): Promise<CronAuthResult> {
-  await initSystemConfigFromDb()
-  const cronSecret = process.env.CRON_SECRET?.trim()
-  const apiKey = process.env.API_KEY?.trim()
-
-  const authHeader = request.headers.get('Authorization')
-  const bearerToken = authHeader?.startsWith('Bearer ')
-    ? authHeader.substring(7).trim()
-    : null
-  const xCronSecret = request.headers.get('X-Cron-Secret')?.trim()
-  const xApiKey = request.headers.get('X-API-Key')?.trim()
-
-  const searchParams = request.nextUrl.searchParams
-  const queryToken = (
-    searchParams.get('token') ||
-    searchParams.get('secret') ||
-    searchParams.get('cron_secret') ||
-    searchParams.get('key')
-  )?.trim()
-
-  const incomingToken = bearerToken || xCronSecret || xApiKey || queryToken
-
-  if (incomingToken) {
-    if (cronSecret && incomingToken === cronSecret) {
-      return { authorized: true, authType: 'cron_secret' }
-    }
-    if (apiKey && incomingToken === apiKey) {
-      return { authorized: true, authType: 'api_key' }
-    }
-    return {
-      authorized: false,
-      error: '凭证无效：传入的密钥与「计划任务同步密钥 (Cron Secret)」不匹配，已被系统拦截。',
-    }
-  }
-
-  if (request.headers.get('x-vercel-cron') === 'true') {
-    return { authorized: true, authType: 'vercel_cron' }
-  }
-
-  const adminAuth = await authenticateRequest(request)
-  if (adminAuth.success && adminAuth.user && isAuthorizedAdmin(adminAuth.user)) {
-    return {
-      authorized: true,
-      authType: 'admin_session',
-      notice: cronSecret
-        ? '本次通过管理员会话鉴权；外部定时任务请附带 ?token=YOUR_CRON_SECRET 或 Authorization: Bearer YOUR_CRON_SECRET。'
-        : '当前未配置 Cron Secret，仅管理员可手动触发；如需外部调度请在系统设置中配置。',
-    }
-  }
-
-  return {
-    authorized: false,
-    error: cronSecret
-      ? '未授权访问：外部定时任务请附带正确的凭证参数 (?token=YOUR_CRON_SECRET) 或 Header Authorization: Bearer YOUR_CRON_SECRET'
-      : '未授权访问：请在管理后台「系统设置」中配置「计划任务同步密钥 (Cron Secret)」后再调度。',
-  }
 }
 
 interface ProbeResult {
@@ -224,6 +150,38 @@ export async function GET(request: NextRequest) {
     const timestamp = new Date().toISOString()
     const beijingTime = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
 
+    // 多数据库故障转移健康探测：主库不可用自动切备库 / 主库恢复自动回切 / Webhook 告警。
+    // 通过外部定时任务调用本端点即可实现周期性探测（Vercel serverless 无常驻进程）。
+    let failover: any = null
+    try {
+      const { runFailoverHealthCheck } = await import('@/lib/db-failover')
+      const status = await Promise.race([
+        runFailoverHealthCheck({ reload: true }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 7000)),
+      ])
+      if (status) {
+        failover = {
+          activeName: status.activeName,
+          activeHost: status.activeHost,
+          isPrimaryActive: status.isPrimaryActive,
+          switchCount: status.switchCount,
+          lastSwitchAt: status.lastSwitchAt,
+          lastSwitchReason: status.lastSwitchReason,
+          configSource: status.configSource,
+          candidates: status.candidates.map((c) => ({
+            name: c.name,
+            host: c.host,
+            healthy: c.healthy,
+            error: c.lastError,
+          })),
+        }
+      } else {
+        failover = { timeout: true }
+      }
+    } catch (foErr: any) {
+      failover = { error: foErr?.message || '故障转移探测异常' }
+    }
+
     if (!anyReachable) {
       const alert = await sendKeepAliveAlert(
         '保活探针无法连接 Supabase 数据库，项目可能已被暂停或网络异常。请登录 Supabase Dashboard 确认项目状态（暂停后 1 年内可一键恢复，数据不丢失）。',
@@ -243,7 +201,8 @@ export async function GET(request: NextRequest) {
           timestamp,
           authType: authResult.authType,
           probes,
-          durationMs: totalDurationMs,
+          failover,
+          durationMs: Date.now() - startedAt,
           alert,
         },
         { status: 500 }
@@ -261,6 +220,36 @@ export async function GET(request: NextRequest) {
       })
     }
 
+    // 每日自动备份：每次保活调用时检查「今天（北京时间）是否已有成功备份」，未备份则自动执行一次。
+    // ?backup=0 跳过；?backup=1 强制执行一次（不看今日是否已备份）。
+    let backup: any = null
+    const backupParam = request.nextUrl.searchParams.get('backup')
+    if (backupParam !== '0') {
+      try {
+        const { runDailyBackupIfDue } = await import('@/lib/db-backup')
+        const result = await runDailyBackupIfDue({ force: backupParam === '1' })
+        backup = {
+          ran: result.ran,
+          reason: result.reason,
+          record: result.record
+            ? {
+                createdAt: result.record.createdAt,
+                trigger: result.record.trigger,
+                status: result.record.status,
+                tableCount: result.record.tableCount,
+                rowCount: result.record.rowCount,
+                sizeBytes: result.record.sizeBytes,
+                storage: result.record.storage,
+                location: result.record.location,
+                error: result.record.error,
+              }
+            : undefined,
+        }
+      } catch (bkErr: any) {
+        backup = { ran: false, error: bkErr?.message || '自动备份执行异常' }
+      }
+    }
+
     const host = request.headers.get('host') || 'admin.lacs.cc'
     const protocol = request.headers.get('x-forwarded-proto') || 'https'
     const secretHint = 'YOUR_CRON_SECRET'
@@ -272,14 +261,17 @@ export async function GET(request: NextRequest) {
       timestamp,
       authType: authResult.authType,
       probes,
-      durationMs: totalDurationMs,
+      failover,
+      backup,
+      durationMs: Date.now() - startedAt,
       host,
       suggestions: {
-        frequency: '每 6 小时执行一次（每天 4 次）已足够避免免费版暂停，无需高频调用。',
+        frequency: '每 6 小时执行一次（每天 4 次）已足够避免免费版暂停，无需高频调用；同时每次调用会顺带探测主/备数据库并在故障时自动切换与 Webhook 告警，且每日首次调用会自动完成一次数据备份。',
         onePanelCommand: `curl -sS -H "Authorization: Bearer ${secretHint}" "${protocol}://${host}/api/cron/keep-alive"`,
         queryCommand: `curl -sS "${protocol}://${host}/api/cron/keep-alive?token=${secretHint}"`,
         crontabExample: `0 */6 * * * curl -sS -H "Authorization: Bearer ${secretHint}" "${protocol}://${host}/api/cron/keep-alive" >> /var/log/supabase-keepalive.log 2>&1`,
         verifyAlertChannel: `在 URL 后追加 ?alert=1 可主动推送一条测试告警，验证 Webhook 通道是否正常。`,
+        backupControls: `?backup=0 跳过自动备份；?backup=1 立即强制执行一次备份；也可单独定时调用 /api/cron/db-backup。`,
       },
       ...(authResult.notice ? { notice: authResult.notice } : {}),
       ...(testAlert ? { testAlert } : {}),

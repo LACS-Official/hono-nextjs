@@ -8,7 +8,8 @@
  *     主库恢复后每分钟自动回切。
  *   - 对业务代码零侵入：FailoverPool 继承 pg.Pool，伪装成普通连接池交给 Drizzle(node-postgres)，
  *     每次 query/connect 都会按当前健康候选顺序尝试，失败即转移。
- *   - Supabase（主库）首次接入时若缺少业务表，自动执行幂等初始化 SQL（建表 + 核心数据）。
+ *   - 硬性规则：Supabase 只用于 Auth / 系统设置 / 多库配置存储，**永不作为业务数据主库或备库**，
+ *     运行时与配置写入都会过滤/强制停用 Supabase 候选。
  *   - 业务 SQL 错误（语法/约束/表不存在）原样抛出，不误触发切换。
  */
 
@@ -18,6 +19,7 @@ import { createProxiedStream } from './dev-proxy'
 import {
   DB_FAILOVER_STORAGE_LABEL,
   envFallbackConfig,
+  isSupabaseHost,
   loadDbFailoverConfig,
   loadDbFailoverConfigDetailed,
   maskConnectionString,
@@ -27,7 +29,6 @@ import {
   type DbCandidateConfig,
   type DbFailoverConfig,
 } from './db-failover-config'
-import { BUSINESS_BOOTSTRAP_SQL, BUSINESS_TABLES } from './sql/business-bootstrap'
 
 export interface DbCandidateState {
   id: string
@@ -306,7 +307,10 @@ function switchTo(idx: number, reason: string) {
 }
 
 function applyConfig(config: DbFailoverConfig, source: 'supabase' | 'env') {
-  const enabled = (config.candidates || []).filter((c) => c.enabled !== false && c.url)
+  // 硬性规则：Supabase 永不作为业务数据主库/备库，构建运行时一律过滤掉
+  const enabled = (config.candidates || []).filter(
+    (c) => c.enabled !== false && c.url && !isSupabaseHost(c.url)
+  )
   const ordered = [...enabled]
   const primaryIdx = ordered.findIndex((c) => c.id === config.primary)
   if (primaryIdx > 0) ordered.unshift(...ordered.splice(primaryIdx, 1))
@@ -355,49 +359,14 @@ function applyConfig(config: DbFailoverConfig, source: 'supabase' | 'env') {
 }
 
 /**
- * Supabase 主库首次接入时的业务表自动初始化：
- * 仅当主库主机名命中 supabase 且业务表缺失时执行（幂等 SQL，包含建表 + 核心数据）。
+ * 业务表自动初始化：Supabase 仅用于 Auth/系统设置，永不作为业务数据主库，
+ * 因此该逻辑已停用（保留状态字段以兼容管理面板展示）。
  */
 async function maybeBootstrapPrimary(): Promise<void> {
-  const primary = rt.candidates[0]
-  if (!primary) return
+  if (!rt.candidates.length) return
   if (rt.bootstrapSignature === rt.configSignature && rt.bootstrap.status !== 'idle') return
-  if (!/supabase/i.test(primary.host)) {
-    rt.bootstrapSignature = rt.configSignature
-    rt.bootstrap = { status: 'skipped', checkedAt: new Date().toISOString() }
-    return
-  }
-
-  try {
-    const existing = await primary.pool.query(
-      `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ANY($1::text[])`,
-      [[...BUSINESS_TABLES]]
-    )
-    const have = new Set(existing.rows.map((r: any) => r.table_name))
-    const missing = BUSINESS_TABLES.filter((t) => !have.has(t))
-    if (missing.length === 0) {
-      rt.bootstrap = { status: 'ok', missingTables: [], checkedAt: new Date().toISOString() }
-      rt.bootstrapSignature = rt.configSignature
-      return
-    }
-    console.warn(`[db-failover] ${primary.name} 缺少 ${missing.length} 张业务表，执行自动初始化...`)
-    await primary.pool.query(BUSINESS_BOOTSTRAP_SQL)
-    rt.bootstrap = { status: 'created', missingTables: missing as unknown as string[], checkedAt: new Date().toISOString() }
-    rt.bootstrapSignature = rt.configSignature
-    markSuccess(0)
-    console.warn('[db-failover] 业务表自动初始化完成')
-  } catch (err) {
-    const msg = String((err as Error)?.message || err).slice(0, 300)
-    console.error('[db-failover] 主库业务表初始化失败:', msg)
-    rt.bootstrap = { status: 'failed', error: msg, checkedAt: new Date().toISOString() }
-    rt.bootstrapSignature = rt.configSignature
-    markFailure(0, err)
-    // 主库缺表不可用时切到备库，避免业务查询全部失败
-    if (rt.activeIndex === 0 && rt.candidates.length > 1) {
-      const idx = rt.candidates.findIndex((c, i) => i > 0 && c.enabled)
-      if (idx > 0) switchTo(idx, '主库业务表初始化失败，切换备库')
-    }
-  }
+  rt.bootstrapSignature = rt.configSignature
+  rt.bootstrap = { status: 'skipped', checkedAt: new Date().toISOString() }
 }
 
 async function ensureRuntime(force = false): Promise<void> {
@@ -460,7 +429,7 @@ async function runWithFailover<T>(
   await ensureRuntime()
   const n = rt.candidates.length
   if (!n) {
-    throw new Error('未配置可用的数据库候选（请在 Supabase system_settings 的 db_failover_config 中配置）')
+    throw new Error('未配置可用的业务数据候选库（Supabase 仅用于 Auth/系统设置，禁止作为业务数据主库/备库；请在 system_settings.db_failover_config 中配置 Neon 等业务数据库）')
   }
   let lastErr: unknown = null
   for (let attempt = 0; attempt < n; attempt++) {
@@ -512,7 +481,7 @@ async function failoverQuery(...args: any[]): Promise<any> {
 async function failoverConnect(): Promise<any> {
   await ensureRuntime()
   const n = rt.candidates.length
-  if (!n) throw new Error('未配置可用的数据库候选（请在 Supabase system_settings 的 db_failover_config 中配置）')
+  if (!n) throw new Error('未配置可用的业务数据候选库（Supabase 仅用于 Auth/系统设置，禁止作为业务数据主库/备库；请在 system_settings.db_failover_config 中配置 Neon 等业务数据库）')
   let lastErr: unknown = null
   for (let attempt = 0; attempt < n; attempt++) {
     const idx = (rt.activeIndex + attempt) % n
@@ -578,7 +547,7 @@ export async function runOnInactiveCandidate<T>(
   fn: (pool: Pool, candidate: { id: string; name: string; host: string }) => Promise<T>
 ): Promise<T> {
   await ensureRuntime()
-  if (rt.candidates.length < 2) throw new Error('未配置独立备库（候选库少于 2 个）')
+  if (rt.candidates.length < 2) throw new Error('未配置独立备份备库（业务数据候选库少于 2 个）')
   let lastErr: unknown = null
   for (let idx = 0; idx < rt.candidates.length; idx++) {
     if (idx === rt.activeIndex) continue
@@ -599,22 +568,11 @@ export async function runOnInactiveCandidate<T>(
 export async function runFailoverHealthCheck(opts: { reload?: boolean } = {}): Promise<FailoverStatus> {
   await ensureRuntime(Boolean(opts.reload))
 
-  // 上次初始化失败则重试一次（例如主库临时不可用 / 权限问题已修复）
-  if (rt.bootstrap.status === 'failed' && rt.bootstrapSignature === rt.configSignature) {
-    rt.bootstrapSignature = ''
-    await maybeBootstrapPrimary().catch(() => {})
-  }
-
   await Promise.all(
     rt.candidates.map(async (c, idx) => {
       try {
         await c.pool.query('SELECT 1')
-        if (idx === 0 && rt.bootstrap.status === 'failed') {
-          // 主库连得上但业务表初始化失败，不能视为可用
-          markFailure(0, new Error(rt.bootstrap.error || '业务表初始化失败'))
-        } else {
-          markSuccess(idx)
-        }
+        markSuccess(idx)
       } catch (err) {
         markFailure(idx, err)
       }
@@ -742,6 +700,15 @@ export async function switchPrimary(
   id: string
 ): Promise<{ ok: boolean; error?: string; status: FailoverStatus }> {
   await ensureRuntime()
+  // 硬性规则：Supabase 永不作为业务数据主库
+  const configured = rt.rawConfig?.candidates.find((c) => c.id === id)
+  if (configured && isSupabaseHost(configured.url)) {
+    return {
+      ok: false,
+      error: 'Supabase 仅用于 Auth 与系统设置，禁止作为业务数据主库',
+      status: getFailoverStatus(),
+    }
+  }
   const idx = rt.candidates.findIndex((c) => c.id === id)
   if (idx < 0) {
     return { ok: false, error: `候选库不存在或未启用: ${id}`, status: getFailoverStatus() }
@@ -810,17 +777,25 @@ export async function updateDbFailoverConfig(input: {
     let url = typeof item.url === 'string' ? item.url.trim() : ''
     if (!url || url.includes('***')) url = old?.url || ''
     if (!/^postgres(ql)?:\/\//i.test(url)) throw new Error(`候选库 ${id} 缺少有效的 PostgreSQL 连接串`)
+    // 硬性规则：Supabase 永不作为业务数据候选库，强制停用
+    const supabaseForbidden = isSupabaseHost(url)
     merged.push({
       id,
       name: String(item.name || old?.name || id),
       url,
-      enabled: item.enabled !== false,
-      note: item.note ?? old?.note,
+      enabled: supabaseForbidden ? false : item.enabled !== false,
+      note: supabaseForbidden
+        ? 'Supabase 仅用于 Auth/系统设置，禁止作为业务数据主库/备库（已强制停用）'
+        : item.note ?? old?.note,
     })
   }
   if (!merged.length) throw new Error('至少保留一个候选库')
-  const enabledIds = merged.filter((c) => c.enabled !== false).map((c) => c.id)
-  if (!enabledIds.length) throw new Error('至少启用一个候选库')
+  const enabledIds = merged
+    .filter((c) => c.enabled !== false && !isSupabaseHost(c.url))
+    .map((c) => c.id)
+  if (!enabledIds.length) {
+    throw new Error('至少启用一个非 Supabase 的业务数据候选库（Supabase 仅用于 Auth/系统设置，不可作为业务数据主库/备库）')
+  }
   const primary =
     input.primary && enabledIds.includes(input.primary)
       ? input.primary

@@ -86,6 +86,20 @@ export function parseDbEndpoint(url: string): { host: string; database: string }
   }
 }
 
+/**
+ * 判断一个连接串 / 主机名是否指向 Supabase 数据库。
+ *
+ * 业务铁律：Supabase 只用于 Auth、登录日志与系统设置（含多库配置）存储，
+ * **永远不能作为业务数据主库或业务数据备库**，不参与业务读写与故障转移切换。
+ */
+export function isSupabaseHost(hostOrUrl: string): boolean {
+  if (!hostOrUrl) return false
+  const raw = String(hostOrUrl).trim()
+  const host = /^postgres(ql)?:\/\//i.test(raw) ? parseDbEndpoint(raw).host : raw
+  const h = host.toLowerCase()
+  return /(^|\.)supabase\.(com|co|in|net)$/.test(h)
+}
+
 /** 脱敏连接串：只保留 协议://用户:****@host:port/db */
 export function maskConnectionString(url: string): string {
   try {
@@ -117,18 +131,26 @@ function normalizeConfig(raw: unknown): DbFailoverConfig | null {
     if (!id || seen.has(id)) continue
     if (!/^postgres(ql)?:\/\//i.test(url)) continue
     seen.add(id)
+    // 硬性规则：Supabase 永不作为业务数据候选库（无论配置里怎么写，一律强制停用）
+    const forbidden = isSupabaseHost(url)
     candidates.push({
       id,
       name: String(item.name || id),
       url,
-      enabled: item.enabled !== false,
-      note: typeof item.note === 'string' ? item.note : undefined,
+      enabled: forbidden ? false : item.enabled !== false,
+      note: forbidden
+        ? 'Supabase 仅用于 Auth/系统设置，禁止作为业务数据主库/备库（已强制停用）'
+        : typeof item.note === 'string'
+          ? item.note
+          : undefined,
     })
   }
   if (!candidates.length) return null
-  const enabledIds = candidates.filter((c) => c.enabled !== false).map((c) => c.id)
+  const enabledIds = candidates
+    .filter((c) => c.enabled !== false && !isSupabaseHost(c.url))
+    .map((c) => c.id)
   let primary = String(val.primary || '')
-  if (!enabledIds.includes(primary)) primary = enabledIds[0] || candidates[0].id
+  if (!enabledIds.includes(primary)) primary = enabledIds[0] || ''
   return {
     primary,
     candidates,
@@ -137,7 +159,7 @@ function normalizeConfig(raw: unknown): DbFailoverConfig | null {
 }
 
 /** 读取系统设置库（SYSTEM_SETTINGS_DATABASE_URL）的连接串 */
-function systemSettingsConnectionString(): string {
+export function systemSettingsConnectionString(): string {
   return firstNonEmpty(process.env.SYSTEM_SETTINGS_DATABASE_URL, process.env.SYSTEM_SETTINGS_POOLER_URL)
 }
 
@@ -418,34 +440,19 @@ function normalizeUrlKey(url: string): string {
 /**
  * 兜底配置：仅当 Supabase 中尚未写入 db_failover_config（或 Supabase 配置通道不可达）时使用。
  *
- * 关键兜底：SYSTEM_SETTINGS_DATABASE_URL 指向的是 Supabase 项目数据库，与业务库同库，
- * 因此当它指向 Supabase（*.supabase.*）时，将其作为**首选主库**候选——这样即使读取配置
- * 失败，也不会继续使用环境变量里那个已经 402 的旧主库，而是直接使用当前可用的 Supabase。
- * 异常的旧 DATABASE_URL / 备库仍保留为后续候选（由健康探测淘汰不可用者）。
+ * 硬性规则：Supabase 永远不作为业务数据主库/备库，因此这里会过滤掉所有 *.supabase.* 主机
+ * （包括 SYSTEM_SETTINGS_DATABASE_URL 与可能误配的 DATABASE_URL），只保留 Neon 等独立业务数据库。
  */
 export function envFallbackConfig(): DbFailoverConfig {
   const candidates: DbCandidateConfig[] = []
   const seen = new Set<string>()
   const push = (c: DbCandidateConfig) => {
     if (!c.url || !/^postgres(ql)?:\/\//i.test(c.url)) return
+    if (isSupabaseHost(c.url)) return // Supabase 仅用于 Auth/系统设置，永不作为业务数据候选
     const key = normalizeUrlKey(c.url)
     if (seen.has(key)) return
     seen.add(key)
     candidates.push(c)
-  }
-
-  const settingsUrl = systemSettingsConnectionString()
-  const settingsHost = settingsUrl ? parseDbEndpoint(settingsUrl).host : ''
-  const settingsIsSupabase = Boolean(settingsUrl) && /\.supabase\./i.test(settingsHost)
-
-  if (settingsUrl && settingsIsSupabase) {
-    push({
-      id: 'env-supabase',
-      name: 'Supabase 业务库（系统设置同库）',
-      url: settingsUrl,
-      enabled: true,
-      note: '环境变量兜底：SYSTEM_SETTINGS_DATABASE_URL 指向的 Supabase 数据库',
-    })
   }
 
   const primary =
@@ -465,7 +472,8 @@ export function envFallbackConfig(): DbFailoverConfig {
     push({ id: `env-fallback-${i + 1}`, name: `环境变量备库 #${i + 1}`, url, enabled: true })
   })
 
-  if (settingsUrl && !settingsIsSupabase) {
+  const settingsUrl = systemSettingsConnectionString()
+  if (settingsUrl && !isSupabaseHost(settingsUrl)) {
     // 非 Supabase 的系统设置库不一定是业务库，仅作为末位候选
     push({ id: 'env-settings-db', name: '系统设置库（兜底）', url: settingsUrl, enabled: true, note: 'SYSTEM_SETTINGS_DATABASE_URL' })
   }

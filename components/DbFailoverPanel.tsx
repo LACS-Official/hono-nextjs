@@ -231,7 +231,7 @@ export default function DbFailoverPanel() {
         <div className="rounded bg-amber-50 p-2 text-[11px] leading-relaxed text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
           读取 Supabase 多库配置失败：<span className="break-all font-mono">{status.configError}</span>
           <div className="mt-1">
-            已临时使用环境变量兜底（优先使用 SYSTEM_SETTINGS_DATABASE_URL 指向的 Supabase 库）。
+            已临时使用环境变量兜底（只保留 Neon 等业务数据候选库；Supabase 仅用于 Auth/系统设置，不参与）。
             请确认环境变量 NEXT_PUBLIC_SUPABASE_URL 与 SUPABASE_SERVICE_KEY（或 ANON_KEY）可用，然后点击“重新读取配置”。
           </div>
         </div>
@@ -364,9 +364,10 @@ export default function DbFailoverPanel() {
         </button>
       </div>
       <div className="text-[11px] leading-relaxed text-gray-500">
-        主库配额超限（402）、断连或超时时自动切到健康备库，主库恢复后每分钟自动回切；业务 SQL 错误不会误触发切换。
-        主库为 Supabase 时，首次接入会自动创建缺失的业务表。配置与主库选择均持久化在 Supabase，不依赖环境变量。
-        主库不可用 / 自动切换 / 恢复回切时会通过系统设置的 Webhook 机器人推送告警。
+        <span className="text-amber-700">Supabase 仅用于 Auth 与系统设置（含多库配置）存储，永久禁止作为业务数据主库/备库，不参与业务读写与切换。</span>
+        {' '}主库配额超限（402）、断连或超时时自动切到健康备库，主库恢复后每分钟自动回切；业务 SQL 错误不会误触发切换。
+        启用至少 2 个非 Supabase 的业务数据候选库时才能自动切换，仅 1 个时只能检测并推送告警。
+        配置与主库选择均持久化在 Supabase，不依赖环境变量。主库不可用 / 自动切换 / 恢复回切时会通过系统设置的 Webhook 机器人推送告警。
       </div>
 
       {/* ---------------- 数据自动备份 ---------------- */}
@@ -428,7 +429,11 @@ export default function DbFailoverPanel() {
                         {b.location || (b.status === 'failed' ? '—' : '')}
                       </div>
                       {b.storage === 'backup-db' && (
-                        <div className="text-[10px] text-emerald-600">备库存储（与主库隔离）</div>
+                        <div className="text-[10px] text-emerald-600">
+                          {/supabase/i.test(b.location || '')
+                            ? 'Supabase 备份存储（仅存放快照，不参与业务读写）'
+                            : '备库存储（与主库隔离）'}
+                        </div>
                       )}
                       {b.storage === 'local' && (
                         <div className="text-[10px] text-amber-600">本地磁盘（非 Vercel 持久化，建议配置 SUPABASE_SERVICE_ROLE_KEY 使用云存储）</div>

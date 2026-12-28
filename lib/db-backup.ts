@@ -1,12 +1,14 @@
 /**
  * 数据库自动备份（业务库快照）
  *
- * - 数据源：故障转移连接池当前活跃的业务库（主库 Supabase，异常时自动走健康备库）
+ * - 数据源：故障转移连接池当前活跃的业务数据主库（Neon 等；Supabase 永不作为业务数据主库），
+ *   主库异常时自动取健康备库
  * - 备份方式：导出 public 全部基表结构与数据为 JSON 快照并 gzip 压缩，计算 sha256
  * - 存储位置（按可用性依次尝试）：
- *     1) Supabase Storage 私有桶（默认 db-backups，需要真正的 service_role 密钥，Vercel 上最省心）
- *     2) 独立备库 public._lacs_db_backups 表（无需额外密钥，与主库物理隔离，例如 Neon 备库）
- *     3) 本地磁盘 backups/auto（仅非 Vercel 的自建/1Panel 部署可用）
+ *     1) Supabase Storage 私有桶（对象存储，非数据库；默认 db-backups，需要真正的 service_role 密钥）
+ *     2) 独立备库 public._lacs_db_backups 表（非当前活跃的业务数据候选库，与主库物理隔离）
+ *     3) Supabase 系统设置库的备份表 public._lacs_db_backups（仅存放备份快照，不参与业务读写）
+ *     4) 本地磁盘 backups/auto（仅非 Vercel 的自建/1Panel 部署可用）
  * - 历史记录：写入 system_settings.db_backup_history（JSON 数组，最多 30 条）
  * - 定时策略：由 /api/cron/keep-alive 每次调用时检查「今日是否已成功备份」，
  *   若未备份则自动执行一次（无需额外配置定时任务）；也可单独通过 /api/cron/db-backup 调度/手动触发。
@@ -20,6 +22,7 @@ import { failoverPool, getFailoverStatusEnsured, runOnInactiveCandidate } from '
 import {
   getSupabaseRestConfig,
   readSystemSettingRow,
+  systemSettingsConnectionString,
   upsertSystemSettingRow,
 } from './db-failover-config'
 
@@ -326,11 +329,7 @@ async function buildSnapshot(): Promise<{
   }
 }
 
-/**
- * 将备份写入独立备库（非当前活跃候选库）的 _lacs_db_backups 表。
- * 这样主库整体不可用时，备份仍存在于另一个数据库/服务商侧（例如 Neon 备库）。
- */
-async function saveToBackupDb(params: {
+interface BackupDbWriteParams {
   id: string
   filename: string
   sizeBytes: number
@@ -338,43 +337,81 @@ async function saveToBackupDb(params: {
   tableCount: number
   rowCount: number
   data: Uint8Array
-}): Promise<{ name: string }> {
+}
+
+type QueryFn = (text: string, values?: any[]) => Promise<any>
+
+/** 在目标库的 public._lacs_db_backups 表写入一份备份，并按保留策略清理旧备份 */
+async function writeBackupIntoDb(query: QueryFn, params: BackupDbWriteParams): Promise<void> {
+  await query(`
+    CREATE TABLE IF NOT EXISTS public._lacs_db_backups (
+      id text PRIMARY KEY,
+      filename text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      size_bytes bigint,
+      sha256 text,
+      table_count integer,
+      row_count integer,
+      data bytea NOT NULL
+    )
+  `)
+  await query(
+    `INSERT INTO public._lacs_db_backups (id, filename, created_at, size_bytes, sha256, table_count, row_count, data)
+     VALUES ($1,$2,now(),$3,$4,$5,$6,$7)
+     ON CONFLICT (id) DO NOTHING`,
+    [
+      params.id,
+      params.filename,
+      params.sizeBytes,
+      params.sha256,
+      params.tableCount,
+      params.rowCount,
+      Buffer.from(params.data),
+    ]
+  )
+  // 仅保留最近 BACKUP_RETENTION 份
+  await query(
+    `DELETE FROM public._lacs_db_backups WHERE id NOT IN (
+       SELECT id FROM public._lacs_db_backups ORDER BY created_at DESC LIMIT $1
+     )`,
+    [BACKUP_RETENTION]
+  )
+}
+
+/**
+ * 将备份写入独立备库（非当前活跃的业务数据候选库）的 _lacs_db_backups 表。
+ * 这样主库整体不可用时，备份仍存在于另一个数据库/服务商侧（例如 Neon 备库）。
+ */
+async function saveToBackupDb(params: BackupDbWriteParams): Promise<{ name: string }> {
   return runOnInactiveCandidate(async (pool, cand) => {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS public._lacs_db_backups (
-        id text PRIMARY KEY,
-        filename text NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now(),
-        size_bytes bigint,
-        sha256 text,
-        table_count integer,
-        row_count integer,
-        data bytea NOT NULL
-      )
-    `)
-    await pool.query(
-      `INSERT INTO public._lacs_db_backups (id, filename, created_at, size_bytes, sha256, table_count, row_count, data)
-       VALUES ($1,$2,now(),$3,$4,$5,$6,$7)
-       ON CONFLICT (id) DO NOTHING`,
-      [
-        params.id,
-        params.filename,
-        params.sizeBytes,
-        params.sha256,
-        params.tableCount,
-        params.rowCount,
-        Buffer.from(params.data),
-      ]
-    )
-    // 仅保留最近 BACKUP_RETENTION 份
-    await pool.query(
-      `DELETE FROM public._lacs_db_backups WHERE id NOT IN (
-         SELECT id FROM public._lacs_db_backups ORDER BY created_at DESC LIMIT $1
-       )`,
-      [BACKUP_RETENTION]
-    )
+    await writeBackupIntoDb((text, values) => pool.query(text, values), params)
     return { name: cand.name || cand.id }
   })
+}
+
+/**
+ * 将备份写入 Supabase 系统设置库的备份表（public._lacs_db_backups）。
+ * 仅用于存放备份快照，不参与任何业务读写；当没有其它独立业务备库可存时作为隔离兜底。
+ */
+async function saveToSettingsDbBackupTable(params: BackupDbWriteParams): Promise<{ name: string }> {
+  const connectionString = systemSettingsConnectionString()
+  if (!connectionString) throw new Error('SYSTEM_SETTINGS_DATABASE_URL 未配置')
+  const { Client } = await import('pg')
+  const local =
+    /(^|[/@])(localhost|127\.0\.0\.1)([:/]|$)/i.test(connectionString) || /[?&]sslmode=disable/i.test(connectionString)
+  const client = new Client({
+    connectionString,
+    ssl: local ? undefined : { rejectUnauthorized: false },
+    connectionTimeoutMillis: 6000,
+    query_timeout: 30_000,
+  } as any)
+  try {
+    await client.connect()
+    await writeBackupIntoDb((text, values) => client.query(text, values), params)
+    return { name: 'Supabase 备份存储' }
+  } finally {
+    await client.end().catch(() => {})
+  }
 }
 
 /** 立即执行一次数据库备份 */
@@ -407,11 +444,21 @@ export async function runDatabaseBackup(opts: { trigger?: DbBackupRecord['trigge
     record.sha256 = sha256
 
     // ---- 存储目标选择（按可用性依次尝试）----
-    // 1) Supabase Storage（需要真正的 service_role 密钥）
-    // 2) 独立备库（把备份快照写入非当前活跃的候选库，与主库物理隔离；无需额外密钥）
-    // 3) 本地磁盘 backups/auto（仅非 Vercel 自建部署）
+    // 1) Supabase Storage 对象存储（需要真正的 service_role 密钥）
+    // 2) 独立业务备库（把备份快照写入非当前活跃的业务候选库，与主库物理隔离；无需额外密钥）
+    // 3) Supabase 系统设置库的备份表（仅存快照，不参与业务读写）
+    // 4) 本地磁盘 backups/auto（仅非 Vercel 自建部署）
     const storageErrors: string[] = []
     let stored = false
+    const writeParams: BackupDbWriteParams = {
+      id: record.id,
+      filename,
+      sizeBytes: gz.length,
+      sha256,
+      tableCount,
+      rowCount,
+      data: gz,
+    }
 
     const rest = getSupabaseRestConfig()
     const serviceKey = storageServiceKey()
@@ -430,20 +477,23 @@ export async function runDatabaseBackup(opts: { trigger?: DbBackupRecord['trigge
 
     if (!stored) {
       try {
-        const info = await saveToBackupDb({
-          id: record.id,
-          filename,
-          sizeBytes: gz.length,
-          sha256,
-          tableCount,
-          rowCount,
-          data: gz,
-        })
+        const info = await saveToBackupDb(writeParams)
         record.storage = 'backup-db'
         record.location = `backup-db:${info.name}/_lacs_db_backups/${filename}`
         stored = true
       } catch (dbErr) {
         storageErrors.push(`备库存储: ${String((dbErr as Error)?.message || dbErr).slice(0, 160)}`)
+      }
+    }
+
+    if (!stored) {
+      try {
+        const info = await saveToSettingsDbBackupTable(writeParams)
+        record.storage = 'backup-db'
+        record.location = `backup-db:${info.name}/_lacs_db_backups/${filename}`
+        stored = true
+      } catch (settingsErr) {
+        storageErrors.push(`Supabase 备份存储: ${String((settingsErr as Error)?.message || settingsErr).slice(0, 160)}`)
       }
     }
 
@@ -461,7 +511,7 @@ export async function runDatabaseBackup(opts: { trigger?: DbBackupRecord['trigge
     if (!stored) {
       throw new Error(
         `没有可用的备份存储目标（${storageErrors.join(' ; ') || '未配置任何目标'}）。` +
-          '请在环境变量配置 SUPABASE_SERVICE_ROLE_KEY 以启用 Supabase Storage，或确保至少存在一个可连接的独立备库（活跃库之外）用于存放备份。'
+          '请在环境变量配置真正的 SUPABASE_SERVICE_ROLE_KEY 以启用 Supabase Storage，或配置第二个可连接的独立业务备库存放备份，或确保 SYSTEM_SETTINGS_DATABASE_URL 可用。'
       )
     }
 

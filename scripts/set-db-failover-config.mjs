@@ -2,14 +2,16 @@
 /**
  * 将多数据库故障转移配置写入 Supabase system_settings.db_failover_config
  *
- * 候选库来源（从 .env.local 读取现有连接串，仅用于首次写入；之后由 Supabase 配置为准，
- * 运行期不再读取 DATABASE_URL / DATABASE_FALLBACK_URLS）：
- *   - supabase  : SYSTEM_SETTINGS_DATABASE_URL（Supabase PostgreSQL，主库）
- *   - neon-new  : DATABASE_URL（Neon 新库，备库）
+ * 铁律：Supabase 只用于 Auth / 系统设置存储，**永不作为业务数据主库/备库**，因此配置里
+ * 即使保留 supabase 条目也强制 enabled:false，运行时同样会过滤掉。
+ *
+ * 候选库来源（从 .env.local 读取现有连接串，仅用于首次写入；之后由 Supabase 配置为准）：
+ *   - neon-new  : DATABASE_URL（Neon 新库，业务数据主库）
  *   - neon-old  : DATABASE_FALLBACK_URLS（旧 Neon 业务库，配额 402，默认停用，2027-01-01 重置后可启用）
+ *   - supabase  : SYSTEM_SETTINGS_DATABASE_URL（仅作记录，强制停用，不参与业务读写）
  *
  * 用法：
- *   node scripts/set-db-failover-config.mjs --primary supabase
+ *   node scripts/set-db-failover-config.mjs --primary neon-new
  *   node scripts/set-db-failover-config.mjs --dry-run
  */
 
@@ -47,24 +49,14 @@ const mask = (url) => {
 }
 
 const candidates = []
-const supabaseUrl = env.SYSTEM_SETTINGS_DATABASE_URL || env.SUPABASE_DATABASE_URL
-if (supabaseUrl && /^postgres(ql)?:\/\//i.test(supabaseUrl)) {
-  candidates.push({
-    id: 'supabase',
-    name: 'Supabase 主库',
-    url: supabaseUrl,
-    enabled: true,
-    note: 'Supabase Free · PostgreSQL · 业务表首次接入自动初始化',
-  })
-}
 const neonNewUrl = env.NEON_FALLBACK_DATABASE_URL || env.DATABASE_URL
 if (neonNewUrl && /neon\.tech/i.test(neonNewUrl)) {
   candidates.push({
     id: 'neon-new',
-    name: 'Neon 备库',
+    name: 'Neon 业务主库',
     url: neonNewUrl,
     enabled: true,
-    note: 'Neon Free · 新加坡 · 2026-12 新建，含基线表结构与核心数据',
+    note: 'Neon Free · 新加坡 · 2026-12 新建，业务数据主库',
   })
 }
 const oldUrls = (env.DATABASE_FALLBACK_URLS || '')
@@ -78,6 +70,16 @@ if (oldUrls[0]) {
     url: oldUrls[0],
     enabled: false,
     note: '旧主库配额超限（402），已停用；2027-01-01 08:00（北京时间）配额重置后可重新启用',
+  })
+}
+const supabaseUrl = env.SYSTEM_SETTINGS_DATABASE_URL || env.SUPABASE_DATABASE_URL
+if (supabaseUrl && /^postgres(ql)?:\/\//i.test(supabaseUrl)) {
+  candidates.push({
+    id: 'supabase',
+    name: 'Supabase（仅 Auth/系统设置，禁止作业务主库）',
+    url: supabaseUrl,
+    enabled: false,
+    note: 'Supabase 仅用于 Auth 与系统设置存储，永久禁止作为业务数据主库/备库（强制停用）',
   })
 }
 

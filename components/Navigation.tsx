@@ -18,7 +18,8 @@ import {
   Globe,
   BarChart,
   Info,
-  BookOpen
+  BookOpen,
+  BadgeInfo
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -121,6 +122,11 @@ export default function Navigation({ className, collapsed, setCollapsed, isMobil
       href: '/admin/api-docs',
       icon: BookOpen,
       label: 'API 文档',
+    },
+    {
+      href: '/admin/about',
+      icon: BadgeInfo,
+      label: '关于',
     },
   ]
 

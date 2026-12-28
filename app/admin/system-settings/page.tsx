@@ -287,7 +287,7 @@ export default function SystemSettingsPage() {
   const { toast } = useToast()
   const [settings, setSettings] = useState<SystemSetting[]>([])
   const [loading, setLoading] = useState(false)
-  const [activeTab, setActiveTab] = useState('app-preferences')
+  const [activeTab, setActiveTab] = useState('appearance')
   const [searchText, setSearchText] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [savingKey, setSavingKey] = useState<string | null>(null)
@@ -1524,11 +1524,39 @@ export default function SystemSettingsPage() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="bg-black/[0.03] dark:bg-white/[0.05] p-1 rounded-2xl flex flex-wrap h-auto gap-1 border border-black/[0.03] dark:border-white/[0.05]">
           <TabsTrigger
-            value="app-preferences"
+            value="appearance"
             className="rounded-xl px-4 py-2 text-xs font-medium data-[state=active]:bg-white dark:data-[state=active]:bg-[#1e1e20] data-[state=active]:text-[#0071e3] dark:data-[state=active]:text-[#2997ff] data-[state=active]:shadow-sm"
           >
-            <Sliders className="mr-1.5 h-3.5 w-3.5" />
-            基础设置
+            <Monitor className="mr-1.5 h-3.5 w-3.5" />
+            外观偏好
+          </TabsTrigger>
+          <TabsTrigger
+            value="security"
+            className="rounded-xl px-4 py-2 text-xs font-medium data-[state=active]:bg-white dark:data-[state=active]:bg-[#1e1e20] data-[state=active]:text-[#0071e3] dark:data-[state=active]:text-[#2997ff] data-[state=active]:shadow-sm"
+          >
+            <Shield className="mr-1.5 h-3.5 w-3.5" />
+            安全与访问
+          </TabsTrigger>
+          <TabsTrigger
+            value="notifications"
+            className="rounded-xl px-4 py-2 text-xs font-medium data-[state=active]:bg-white dark:data-[state=active]:bg-[#1e1e20] data-[state=active]:text-[#0071e3] dark:data-[state=active]:text-[#2997ff] data-[state=active]:shadow-sm"
+          >
+            <Bell className="mr-1.5 h-3.5 w-3.5" />
+            通知与推送
+          </TabsTrigger>
+          <TabsTrigger
+            value="integrations"
+            className="rounded-xl px-4 py-2 text-xs font-medium data-[state=active]:bg-white dark:data-[state=active]:bg-[#1e1e20] data-[state=active]:text-[#0071e3] dark:data-[state=active]:text-[#2997ff] data-[state=active]:shadow-sm"
+          >
+            <Terminal className="mr-1.5 h-3.5 w-3.5" />
+            服务与集成
+          </TabsTrigger>
+          <TabsTrigger
+            value="data"
+            className="rounded-xl px-4 py-2 text-xs font-medium data-[state=active]:bg-white dark:data-[state=active]:bg-[#1e1e20] data-[state=active]:text-[#0071e3] dark:data-[state=active]:text-[#2997ff] data-[state=active]:shadow-sm"
+          >
+            <Database className="mr-1.5 h-3.5 w-3.5" />
+            网络与数据
           </TabsTrigger>
           <TabsTrigger
             value="login-logs"
@@ -1554,11 +1582,10 @@ export default function SystemSettingsPage() {
         </TabsList>
 
         {/* ========================================================================= */}
-        {/* 一行双卡片网格布局 (grid-cols-1 lg:grid-cols-2) */}
+        {/* 分类 Tab 布局：每个分类独立页签展示对应设置卡片 */}
         {/* ========================================================================= */}
-        <TabsContent value="app-preferences" className="space-y-6 outline-none">
+        <TabsContent value="appearance" className="space-y-6 outline-none">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-            
             {/* 卡片 1: 显示与界面外观 */}
             <Card className="rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-sm">
               <CardHeader className="pb-3 border-b border-black/[0.05] dark:border-white/[0.06]">
@@ -1674,6 +1701,11 @@ export default function SystemSettingsPage() {
               </CardContent>
             </Card>
 
+          </div>
+        </TabsContent>
+
+        <TabsContent value="security" className="space-y-6 outline-none">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
             {/* 卡片 2: 安全与访问控制 */}
             <Card className="rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-sm">
               <CardHeader className="pb-3 border-b border-black/[0.05] dark:border-white/[0.06]">
@@ -1971,6 +2003,549 @@ export default function SystemSettingsPage() {
               </CardContent>
             </Card>
 
+          </div>
+        </TabsContent>
+
+        <TabsContent value="notifications" className="space-y-6 outline-none">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+            {/* 卡片 4: 邮件发信与通知 */}
+            <Card className="rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-sm">
+              <CardHeader className="pb-3 border-b border-black/[0.05] dark:border-white/[0.06]">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                      <Mail className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                        邮件发信与通知
+                      </CardTitle>
+                      <CardDescription className="text-xs text-[#6e6e73] dark:text-[#a1a1a6]">
+                        配置验证码发信服务、SMTP 参数与通道测试
+                      </CardDescription>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-[10px] font-mono">
+                      {appConfig.mailProvider === 'smtp' ? 'SMTP 协议' : 'Resend API'}
+                    </Badge>
+                    <Button
+                      size="sm"
+                      onClick={handleSaveEmailSettings}
+                      disabled={savingEmailSettings}
+                      className="h-7 rounded-lg text-xs px-2.5 bg-[#0071e3] hover:bg-[#0077ed] text-white"
+                    >
+                      {savingEmailSettings ? (
+                        <>
+                          <RefreshCw className="mr-1 h-3 w-3 animate-spin" />
+                          保存中
+                        </>
+                      ) : (
+                        '保存配置'
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0 divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+                {/* 发信通道 */}
+                <div className="flex items-center justify-between p-4">
+                  <div className="space-y-0.5 pr-4">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">发信通道模式</div>
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">选择使用 HTTP 接口还是标准 SMTP 协议</div>
+                  </div>
+                  <Select
+                    value={appConfig.mailProvider}
+                    onValueChange={(val) => {
+                      setAppConfig(prev => ({ ...prev, mailProvider: val }))
+                      persistSettingItem('mail_provider', val, 'notification', '发信通道模式', 'string')
+                    }}
+                  >
+                    <SelectTrigger className="w-[125px] h-8 rounded-lg text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      <SelectItem value="resend">Resend API</SelectItem>
+                      <SelectItem value="smtp">标准 SMTP</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Resend 模式下的配置 */}
+                {appConfig.mailProvider === 'resend' && (
+                  <>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-2.5">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">Resend API Key</div>
+                        <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">格式如 re_xxxxxxxx</div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Input
+                          type={appConfig.maskSensitiveData ? "password" : "text"}
+                          value={appConfig.resendApiKey}
+                          onChange={(e) => setAppConfig(prev => ({ ...prev, resendApiKey: e.target.value }))}
+                          placeholder="re_..."
+                          className="w-[170px] h-8 rounded-lg text-xs font-mono"
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-lg text-xs px-2.5"
+                          onClick={() => persistSettingItem('resend_api_key', appConfig.resendApiKey, 'notification', 'Resend API Key', 'string')}
+                          disabled={savingKey === 'resend_api_key'}
+                        >
+                          保存
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-2.5">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">发件人地址</div>
+                        <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">发信人名称与邮箱 (免费沙箱仅能使用 onboarding@resend.dev)</div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Input
+                          value={appConfig.resendFrom}
+                          onChange={(e) => setAppConfig(prev => ({ ...prev, resendFrom: e.target.value }))}
+                          placeholder='玩机管家 <onboarding@resend.dev>'
+                          className="w-[190px] h-8 rounded-lg text-xs"
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-lg text-xs px-2.5"
+                          onClick={() => persistSettingItem('resend_from', appConfig.resendFrom, 'notification', 'Resend 发件人', 'string')}
+                          disabled={savingKey === 'resend_from'}
+                        >
+                          保存
+                        </Button>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* SMTP 模式下的配置 */}
+                {appConfig.mailProvider === 'smtp' && (
+                  <div className="p-4 space-y-3 bg-black/[0.01] dark:bg-white/[0.01]">
+                    {/* 常用服务商预设 */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-1 gap-1.5">
+                      <span className="text-[11px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">常用服务商预设</span>
+                      <div className="flex flex-wrap gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-6 text-[11px] px-2 rounded-md"
+                          onClick={() => applySmtpPreset('qq')}
+                        >
+                          QQ 邮箱
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-6 text-[11px] px-2 rounded-md"
+                          onClick={() => applySmtpPreset('163')}
+                        >
+                          163 邮箱
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-6 text-[11px] px-2 rounded-md"
+                          onClick={() => applySmtpPreset('gmail')}
+                        >
+                          Gmail
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-6 text-[11px] px-2 rounded-md"
+                          onClick={() => applySmtpPreset('aliyun')}
+                        >
+                          阿里云
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">SMTP 主机</label>
+                        <Input
+                          value={appConfig.smtpHost}
+                          onChange={(e) => setAppConfig(prev => ({ ...prev, smtpHost: e.target.value }))}
+                          placeholder="smtp.qq.com"
+                          className="h-8 rounded-lg text-xs font-mono"
+                          onBlur={() => persistSettingItem('smtp_host', appConfig.smtpHost, 'notification', 'SMTP 主机', 'string')}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">端口号</label>
+                        <Input
+                          value={appConfig.smtpPort}
+                          onChange={(e) => setAppConfig(prev => ({ ...prev, smtpPort: e.target.value }))}
+                          placeholder="465"
+                          className="h-8 rounded-lg text-xs font-mono"
+                          onBlur={() => persistSettingItem('smtp_port', appConfig.smtpPort, 'notification', 'SMTP 端口', 'number')}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">发信账号</label>
+                        <Input
+                          value={appConfig.smtpUser}
+                          onChange={(e) => setAppConfig(prev => ({ ...prev, smtpUser: e.target.value }))}
+                          placeholder="service@yourdomain.com"
+                          className="h-8 rounded-lg text-xs font-mono"
+                          onBlur={() => persistSettingItem('smtp_user', appConfig.smtpUser, 'notification', 'SMTP 账号', 'string')}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">发信密码 / 授权码</label>
+                        <Input
+                          type={appConfig.maskSensitiveData ? "password" : "text"}
+                          value={appConfig.smtpPass}
+                          onChange={(e) => setAppConfig(prev => ({ ...prev, smtpPass: e.target.value }))}
+                          placeholder="••••••••"
+                          className="h-8 rounded-lg text-xs font-mono"
+                          onBlur={() => persistSettingItem('smtp_pass', appConfig.smtpPass, 'notification', 'SMTP 授权码', 'string')}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">自定义发信人 (可选)</label>
+                      <Input
+                        value={appConfig.smtpFrom}
+                        onChange={(e) => setAppConfig(prev => ({ ...prev, smtpFrom: e.target.value }))}
+                        placeholder='“玩机管家” <service@yourdomain.com>'
+                        className="h-8 rounded-lg text-xs"
+                        onBlur={() => persistSettingItem('smtp_from', appConfig.smtpFrom, 'notification', 'SMTP 发信签名', 'string')}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-xs text-[#1d1d1f] dark:text-[#f5f5f7]">启用 SSL / TLS 加密 (465端口推荐)</span>
+                      <Switch
+                        checked={appConfig.smtpSecure}
+                        onCheckedChange={(val) => {
+                          setAppConfig(prev => ({ ...prev, smtpSecure: val }))
+                          persistSettingItem('smtp_secure', String(val), 'notification', 'SMTP SSL加密', 'boolean')
+                        }}
+                      />
+                    </div>
+
+                    <div className="p-2.5 rounded-xl bg-amber-500/5 border border-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
+                      提示：QQ 邮箱与网易 163 邮箱须在网页版邮箱设置中开启 POP3/SMTP 服务，并在发信密码中填入生成的 16 位专属授权码，不能直接填网页登录密码。
+                    </div>
+                  </div>
+                )}
+
+                {/* 异地登录提醒 */}
+                <div className="flex items-center justify-between p-4">
+                  <div className="space-y-0.5 pr-4">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">异地登录告警</div>
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">检测到陌生 IP 或新设备登录时发送提醒邮件</div>
+                  </div>
+                  <Switch
+                    checked={appConfig.notifySuspiciousLogin}
+                    onCheckedChange={(val) => {
+                      setAppConfig(prev => ({ ...prev, notifySuspiciousLogin: val }))
+                      persistSettingItem('notify_suspicious_login', String(val), 'notification', '异地登录告警', 'boolean')
+                    }}
+                  />
+                </div>
+
+                {/* 测试发信功能 */}
+                <div className="p-4 bg-amber-500/5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">发信通道连通测试</div>
+                    <span className="text-[10px] text-muted-foreground">校验当前配置是否能真实投递邮件</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={testEmailTarget}
+                      onChange={(e) => setTestEmailTarget(e.target.value)}
+                      placeholder="输入测试收件邮箱 (如 test@qq.com)"
+                      className="h-8 rounded-lg text-xs flex-1"
+                    />
+                    <Button
+                      size="sm"
+                      onClick={handleSendTestEmail}
+                      disabled={testEmailSending}
+                      className="h-8 rounded-lg text-xs px-3 bg-[#0071e3] hover:bg-[#0077ed] text-white"
+                    >
+                      {testEmailSending ? (
+                        <>
+                          <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          发送中
+                        </>
+                      ) : (
+                        <>
+                          <Mail className="mr-1.5 h-3.5 w-3.5" />
+                          发送测试
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 卡片: Webhook 机器人通知与外部推送 */}
+            <Card className="rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-sm">
+              <CardHeader className="pb-3 border-b border-black/[0.05] dark:border-white/[0.06]">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                      <Zap className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                        Webhook 机器人与实时推送
+                      </CardTitle>
+                      <CardDescription className="text-xs text-[#6e6e73] dark:text-[#a1a1a6]">
+                        支持企业微信、钉钉、飞书机器人、Discord、Slack 及自定义 HTTP POST
+                      </CardDescription>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={appConfig.webhookEnabled ? "default" : "outline"} className="text-[10px] font-mono">
+                      {appConfig.webhookEnabled ? '已启用推送' : '未启用'}
+                    </Badge>
+                    <Badge variant="outline" className="text-[10px] font-mono uppercase">
+                      {appConfig.webhookPlatform}
+                    </Badge>
+                    <Button
+                      size="sm"
+                      onClick={handleSaveWebhookSettings}
+                      disabled={savingWebhookSettings}
+                      className="h-7 rounded-lg text-xs px-2.5 bg-[#0071e3] hover:bg-[#0077ed] text-white"
+                    >
+                      {savingWebhookSettings ? (
+                        <>
+                          <RefreshCw className="mr-1 h-3 w-3 animate-spin" />
+                          保存中
+                        </>
+                      ) : (
+                        '保存配置'
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0 divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+                {/* 启用开关 */}
+                <div className="flex items-center justify-between p-4">
+                  <div className="space-y-0.5 pr-4">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">启用 Webhook 外部推送</div>
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">开启后，系统在发生关键事件时将自动向配置的目标机器人发送通知</div>
+                  </div>
+                  <Switch
+                    checked={appConfig.webhookEnabled}
+                    onCheckedChange={(val) => {
+                      setAppConfig(prev => ({ ...prev, webhookEnabled: val }))
+                      persistSettingItem('webhook_enabled', String(val), 'notification', '启用 Webhook 外部推送', 'boolean')
+                    }}
+                  />
+                </div>
+
+                {/* 平台选择 */}
+                <div className="flex items-center justify-between p-4">
+                  <div className="space-y-0.5 pr-4">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">推送平台模式</div>
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">系统将自动格式化为对应平台的专属富文本或卡片样式</div>
+                  </div>
+                  <Select
+                    value={appConfig.webhookPlatform}
+                    onValueChange={(val) => {
+                      setAppConfig(prev => ({ ...prev, webhookPlatform: val }))
+                      persistSettingItem('webhook_platform', val, 'notification', 'Webhook 推送平台模式', 'string')
+                    }}
+                  >
+                    <SelectTrigger className="w-[155px] h-8 rounded-lg text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      <SelectItem value="generic">通用 HTTP POST</SelectItem>
+                      <SelectItem value="wecom">企业微信群机器人</SelectItem>
+                      <SelectItem value="dingtalk">钉钉群自定义机器人</SelectItem>
+                      <SelectItem value="feishu">飞书自定义机器人</SelectItem>
+                      <SelectItem value="discord">Discord Webhook</SelectItem>
+                      <SelectItem value="slack">Slack Webhook</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Webhook 目标地址 */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-2.5">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">Webhook 目标地址 (URL)</div>
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                      {appConfig.webhookPlatform === 'wecom' && '企业微信群机器人 Webhook (https://qyapi.weixin.qq.com/...)'}
+                      {appConfig.webhookPlatform === 'dingtalk' && '钉钉机器人 Webhook (https://oapi.dingtalk.com/...)'}
+                      {appConfig.webhookPlatform === 'feishu' && '飞书机器人 Webhook (https://open.feishu.cn/...)'}
+                      {appConfig.webhookPlatform === 'discord' && 'Discord Webhook (https://discord.com/api/webhooks/...)'}
+                      {appConfig.webhookPlatform === 'slack' && 'Slack Incoming Webhook (https://hooks.slack.com/...)'}
+                      {appConfig.webhookPlatform === 'generic' && '接收 POST JSON 的自定义 Webhook 服务端接口'}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-1 max-w-md justify-end">
+                    <Input
+                      value={appConfig.webhookUrl}
+                      onChange={(e) => setAppConfig(prev => ({ ...prev, webhookUrl: e.target.value }))}
+                      placeholder={
+                        appConfig.webhookPlatform === 'wecom' ? 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...' :
+                        appConfig.webhookPlatform === 'dingtalk' ? 'https://oapi.dingtalk.com/robot/send?access_token=...' :
+                        appConfig.webhookPlatform === 'feishu' ? 'https://open.feishu.cn/open-apis/bot/v2/hook/...' :
+                        'https://your-server.com/api/webhook'
+                      }
+                      className="h-8 rounded-lg text-xs font-mono w-full"
+                      onBlur={() => persistSettingItem('webhook_url', appConfig.webhookUrl, 'notification', 'Webhook 目标地址', 'string')}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 rounded-lg text-xs px-2.5 shrink-0"
+                      onClick={() => persistSettingItem('webhook_url', appConfig.webhookUrl, 'notification', 'Webhook 目标地址', 'string')}
+                      disabled={savingKey === 'webhook_url'}
+                    >
+                      保存
+                    </Button>
+                  </div>
+                </div>
+
+                {/* 签名密钥 / Secret */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-2.5">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">加签密钥 / Secret (可选)</div>
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                      {appConfig.webhookPlatform === 'dingtalk' && '钉钉机器人加签密钥 (SEC 开头)'}
+                      {appConfig.webhookPlatform === 'feishu' && '飞书机器人加签安全密钥'}
+                      {appConfig.webhookPlatform === 'generic' && 'HMAC-SHA256 签名密钥，将在请求头中带入 X-Webhook-Signature'}
+                      {appConfig.webhookPlatform !== 'dingtalk' && appConfig.webhookPlatform !== 'feishu' && appConfig.webhookPlatform !== 'generic' && '可选的安全验证密钥或 Token'}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      type={appConfig.maskSensitiveData ? "password" : "text"}
+                      value={appConfig.webhookSecret}
+                      onChange={(e) => setAppConfig(prev => ({ ...prev, webhookSecret: e.target.value }))}
+                      placeholder="SEC... 或自定义签名密钥"
+                      className="w-[200px] h-8 rounded-lg text-xs font-mono"
+                      onBlur={() => persistSettingItem('webhook_secret', appConfig.webhookSecret, 'notification', 'Webhook 验签/加签密钥', 'string')}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 rounded-lg text-xs px-2.5"
+                      onClick={() => persistSettingItem('webhook_secret', appConfig.webhookSecret, 'notification', 'Webhook 验签/加签密钥', 'string')}
+                      disabled={savingKey === 'webhook_secret'}
+                    >
+                      保存
+                    </Button>
+                  </div>
+                </div>
+
+                {/* 触发事件订阅 */}
+                <div className="p-4 space-y-3 bg-black/[0.01] dark:bg-white/[0.01]">
+                  <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">触发推送事件订阅</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="flex items-center justify-between p-3 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e]">
+                      <div className="space-y-0.5 pr-2">
+                        <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">异地/新设备登录</div>
+                        <div className="text-[10px] text-[#6e6e73] dark:text-[#a1a1a6]">陌生 IP 或设备访问告警</div>
+                      </div>
+                      <Switch
+                        checked={appConfig.webhookEventSuspiciousLogin}
+                        onCheckedChange={(val) => {
+                          setAppConfig(prev => ({ ...prev, webhookEventSuspiciousLogin: val }))
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e]">
+                      <div className="space-y-0.5 pr-2">
+                        <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">VIP 卡密兑换</div>
+                        <div className="text-[10px] text-[#6e6e73] dark:text-[#a1a1a6]">激活码核销成功即时推送</div>
+                      </div>
+                      <Switch
+                        checked={appConfig.webhookEventVipActivation}
+                        onCheckedChange={(val) => {
+                          setAppConfig(prev => ({ ...prev, webhookEventVipActivation: val }))
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e]">
+                      <div className="space-y-0.5 pr-2">
+                        <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">系统严重异常</div>
+                        <div className="text-[10px] text-[#6e6e73] dark:text-[#a1a1a6]">关键错误与崩溃告警</div>
+                      </div>
+                      <Switch
+                        checked={appConfig.webhookEventSystemError}
+                        onCheckedChange={(val) => {
+                          setAppConfig(prev => ({ ...prev, webhookEventSystemError: val }))
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 测试 Webhook 推送功能 */}
+                <div className="p-4 bg-emerald-500/5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">Webhook 通道连通性测试</div>
+                    <span className="text-[10px] text-muted-foreground">校验机器人地址与签名配置是否能真实接收消息</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={appConfig.webhookUrl}
+                      onChange={(e) => setAppConfig(prev => ({ ...prev, webhookUrl: e.target.value }))}
+                      placeholder="请先在上方输入 Webhook URL 地址"
+                      className="h-8 rounded-lg text-xs flex-1 font-mono"
+                    />
+                    <Button
+                      size="sm"
+                      onClick={handleSendTestWebhook}
+                      disabled={testWebhookSending || !appConfig.webhookUrl}
+                      className="h-8 rounded-lg text-xs px-3 bg-[#0071e3] hover:bg-[#0077ed] text-white shrink-0"
+                    >
+                      {testWebhookSending ? (
+                        <>
+                          <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          推送中
+                        </>
+                      ) : (
+                        <>
+                          <Send className="mr-1.5 h-3.5 w-3.5" />
+                          发送测试通知
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  {testWebhookResult && (
+                    <div className={`text-[11px] p-2.5 rounded-xl border ${testWebhookResult.success ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-300'} flex items-center justify-between`}>
+                      <span>{testWebhookResult.message}</span>
+                      {testWebhookResult.durationMs !== undefined && (
+                        <span className="font-mono text-[10px] opacity-80">耗时: {testWebhookResult.durationMs}ms</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+          </div>
+        </TabsContent>
+
+        <TabsContent value="integrations" className="space-y-6 outline-none">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
             {/* 卡片 2.5: MCP 服务（本地 Agent 接入） */}
             <Card className="rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-sm">
               <CardHeader className="pb-3 border-b border-black/[0.05] dark:border-white/[0.06]">
@@ -2750,539 +3325,11 @@ export default function SystemSettingsPage() {
               </CardContent>
             </Card>
 
-            {/* 卡片 4: 邮件发信与通知 */}
-            <Card className="rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-sm">
-              <CardHeader className="pb-3 border-b border-black/[0.05] dark:border-white/[0.06]">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                      <Mail className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                        邮件发信与通知
-                      </CardTitle>
-                      <CardDescription className="text-xs text-[#6e6e73] dark:text-[#a1a1a6]">
-                        配置验证码发信服务、SMTP 参数与通道测试
-                      </CardDescription>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-[10px] font-mono">
-                      {appConfig.mailProvider === 'smtp' ? 'SMTP 协议' : 'Resend API'}
-                    </Badge>
-                    <Button
-                      size="sm"
-                      onClick={handleSaveEmailSettings}
-                      disabled={savingEmailSettings}
-                      className="h-7 rounded-lg text-xs px-2.5 bg-[#0071e3] hover:bg-[#0077ed] text-white"
-                    >
-                      {savingEmailSettings ? (
-                        <>
-                          <RefreshCw className="mr-1 h-3 w-3 animate-spin" />
-                          保存中
-                        </>
-                      ) : (
-                        '保存配置'
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0 divide-y divide-black/[0.04] dark:divide-white/[0.05]">
-                {/* 发信通道 */}
-                <div className="flex items-center justify-between p-4">
-                  <div className="space-y-0.5 pr-4">
-                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">发信通道模式</div>
-                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">选择使用 HTTP 接口还是标准 SMTP 协议</div>
-                  </div>
-                  <Select
-                    value={appConfig.mailProvider}
-                    onValueChange={(val) => {
-                      setAppConfig(prev => ({ ...prev, mailProvider: val }))
-                      persistSettingItem('mail_provider', val, 'notification', '发信通道模式', 'string')
-                    }}
-                  >
-                    <SelectTrigger className="w-[125px] h-8 rounded-lg text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl">
-                      <SelectItem value="resend">Resend API</SelectItem>
-                      <SelectItem value="smtp">标准 SMTP</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+          </div>
+        </TabsContent>
 
-                {/* Resend 模式下的配置 */}
-                {appConfig.mailProvider === 'resend' && (
-                  <>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-2.5">
-                      <div className="space-y-0.5">
-                        <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">Resend API Key</div>
-                        <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">格式如 re_xxxxxxxx</div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Input
-                          type={appConfig.maskSensitiveData ? "password" : "text"}
-                          value={appConfig.resendApiKey}
-                          onChange={(e) => setAppConfig(prev => ({ ...prev, resendApiKey: e.target.value }))}
-                          placeholder="re_..."
-                          className="w-[170px] h-8 rounded-lg text-xs font-mono"
-                        />
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 rounded-lg text-xs px-2.5"
-                          onClick={() => persistSettingItem('resend_api_key', appConfig.resendApiKey, 'notification', 'Resend API Key', 'string')}
-                          disabled={savingKey === 'resend_api_key'}
-                        >
-                          保存
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-2.5">
-                      <div className="space-y-0.5">
-                        <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">发件人地址</div>
-                        <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">发信人名称与邮箱 (免费沙箱仅能使用 onboarding@resend.dev)</div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Input
-                          value={appConfig.resendFrom}
-                          onChange={(e) => setAppConfig(prev => ({ ...prev, resendFrom: e.target.value }))}
-                          placeholder='玩机管家 <onboarding@resend.dev>'
-                          className="w-[190px] h-8 rounded-lg text-xs"
-                        />
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 rounded-lg text-xs px-2.5"
-                          onClick={() => persistSettingItem('resend_from', appConfig.resendFrom, 'notification', 'Resend 发件人', 'string')}
-                          disabled={savingKey === 'resend_from'}
-                        >
-                          保存
-                        </Button>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* SMTP 模式下的配置 */}
-                {appConfig.mailProvider === 'smtp' && (
-                  <div className="p-4 space-y-3 bg-black/[0.01] dark:bg-white/[0.01]">
-                    {/* 常用服务商预设 */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-1 gap-1.5">
-                      <span className="text-[11px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">常用服务商预设</span>
-                      <div className="flex flex-wrap gap-1">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-6 text-[11px] px-2 rounded-md"
-                          onClick={() => applySmtpPreset('qq')}
-                        >
-                          QQ 邮箱
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-6 text-[11px] px-2 rounded-md"
-                          onClick={() => applySmtpPreset('163')}
-                        >
-                          163 邮箱
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-6 text-[11px] px-2 rounded-md"
-                          onClick={() => applySmtpPreset('gmail')}
-                        >
-                          Gmail
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-6 text-[11px] px-2 rounded-md"
-                          onClick={() => applySmtpPreset('aliyun')}
-                        >
-                          阿里云
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="space-y-1">
-                        <label className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">SMTP 主机</label>
-                        <Input
-                          value={appConfig.smtpHost}
-                          onChange={(e) => setAppConfig(prev => ({ ...prev, smtpHost: e.target.value }))}
-                          placeholder="smtp.qq.com"
-                          className="h-8 rounded-lg text-xs font-mono"
-                          onBlur={() => persistSettingItem('smtp_host', appConfig.smtpHost, 'notification', 'SMTP 主机', 'string')}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">端口号</label>
-                        <Input
-                          value={appConfig.smtpPort}
-                          onChange={(e) => setAppConfig(prev => ({ ...prev, smtpPort: e.target.value }))}
-                          placeholder="465"
-                          className="h-8 rounded-lg text-xs font-mono"
-                          onBlur={() => persistSettingItem('smtp_port', appConfig.smtpPort, 'notification', 'SMTP 端口', 'number')}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="space-y-1">
-                        <label className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">发信账号</label>
-                        <Input
-                          value={appConfig.smtpUser}
-                          onChange={(e) => setAppConfig(prev => ({ ...prev, smtpUser: e.target.value }))}
-                          placeholder="service@yourdomain.com"
-                          className="h-8 rounded-lg text-xs font-mono"
-                          onBlur={() => persistSettingItem('smtp_user', appConfig.smtpUser, 'notification', 'SMTP 账号', 'string')}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">发信密码 / 授权码</label>
-                        <Input
-                          type={appConfig.maskSensitiveData ? "password" : "text"}
-                          value={appConfig.smtpPass}
-                          onChange={(e) => setAppConfig(prev => ({ ...prev, smtpPass: e.target.value }))}
-                          placeholder="••••••••"
-                          className="h-8 rounded-lg text-xs font-mono"
-                          onBlur={() => persistSettingItem('smtp_pass', appConfig.smtpPass, 'notification', 'SMTP 授权码', 'string')}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">自定义发信人 (可选)</label>
-                      <Input
-                        value={appConfig.smtpFrom}
-                        onChange={(e) => setAppConfig(prev => ({ ...prev, smtpFrom: e.target.value }))}
-                        placeholder='“玩机管家” <service@yourdomain.com>'
-                        className="h-8 rounded-lg text-xs"
-                        onBlur={() => persistSettingItem('smtp_from', appConfig.smtpFrom, 'notification', 'SMTP 发信签名', 'string')}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-xs text-[#1d1d1f] dark:text-[#f5f5f7]">启用 SSL / TLS 加密 (465端口推荐)</span>
-                      <Switch
-                        checked={appConfig.smtpSecure}
-                        onCheckedChange={(val) => {
-                          setAppConfig(prev => ({ ...prev, smtpSecure: val }))
-                          persistSettingItem('smtp_secure', String(val), 'notification', 'SMTP SSL加密', 'boolean')
-                        }}
-                      />
-                    </div>
-
-                    <div className="p-2.5 rounded-xl bg-amber-500/5 border border-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
-                      提示：QQ 邮箱与网易 163 邮箱须在网页版邮箱设置中开启 POP3/SMTP 服务，并在发信密码中填入生成的 16 位专属授权码，不能直接填网页登录密码。
-                    </div>
-                  </div>
-                )}
-
-                {/* 异地登录提醒 */}
-                <div className="flex items-center justify-between p-4">
-                  <div className="space-y-0.5 pr-4">
-                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">异地登录告警</div>
-                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">检测到陌生 IP 或新设备登录时发送提醒邮件</div>
-                  </div>
-                  <Switch
-                    checked={appConfig.notifySuspiciousLogin}
-                    onCheckedChange={(val) => {
-                      setAppConfig(prev => ({ ...prev, notifySuspiciousLogin: val }))
-                      persistSettingItem('notify_suspicious_login', String(val), 'notification', '异地登录告警', 'boolean')
-                    }}
-                  />
-                </div>
-
-                {/* 测试发信功能 */}
-                <div className="p-4 bg-amber-500/5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">发信通道连通测试</div>
-                    <span className="text-[10px] text-muted-foreground">校验当前配置是否能真实投递邮件</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      value={testEmailTarget}
-                      onChange={(e) => setTestEmailTarget(e.target.value)}
-                      placeholder="输入测试收件邮箱 (如 test@qq.com)"
-                      className="h-8 rounded-lg text-xs flex-1"
-                    />
-                    <Button
-                      size="sm"
-                      onClick={handleSendTestEmail}
-                      disabled={testEmailSending}
-                      className="h-8 rounded-lg text-xs px-3 bg-[#0071e3] hover:bg-[#0077ed] text-white"
-                    >
-                      {testEmailSending ? (
-                        <>
-                          <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                          发送中
-                        </>
-                      ) : (
-                        <>
-                          <Mail className="mr-1.5 h-3.5 w-3.5" />
-                          发送测试
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* 卡片: Webhook 机器人通知与外部推送 */}
-            <Card className="rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-sm">
-              <CardHeader className="pb-3 border-b border-black/[0.05] dark:border-white/[0.06]">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                      <Zap className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                        Webhook 机器人与实时推送
-                      </CardTitle>
-                      <CardDescription className="text-xs text-[#6e6e73] dark:text-[#a1a1a6]">
-                        支持企业微信、钉钉、飞书机器人、Discord、Slack 及自定义 HTTP POST
-                      </CardDescription>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant={appConfig.webhookEnabled ? "default" : "outline"} className="text-[10px] font-mono">
-                      {appConfig.webhookEnabled ? '已启用推送' : '未启用'}
-                    </Badge>
-                    <Badge variant="outline" className="text-[10px] font-mono uppercase">
-                      {appConfig.webhookPlatform}
-                    </Badge>
-                    <Button
-                      size="sm"
-                      onClick={handleSaveWebhookSettings}
-                      disabled={savingWebhookSettings}
-                      className="h-7 rounded-lg text-xs px-2.5 bg-[#0071e3] hover:bg-[#0077ed] text-white"
-                    >
-                      {savingWebhookSettings ? (
-                        <>
-                          <RefreshCw className="mr-1 h-3 w-3 animate-spin" />
-                          保存中
-                        </>
-                      ) : (
-                        '保存配置'
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0 divide-y divide-black/[0.04] dark:divide-white/[0.05]">
-                {/* 启用开关 */}
-                <div className="flex items-center justify-between p-4">
-                  <div className="space-y-0.5 pr-4">
-                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">启用 Webhook 外部推送</div>
-                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">开启后，系统在发生关键事件时将自动向配置的目标机器人发送通知</div>
-                  </div>
-                  <Switch
-                    checked={appConfig.webhookEnabled}
-                    onCheckedChange={(val) => {
-                      setAppConfig(prev => ({ ...prev, webhookEnabled: val }))
-                      persistSettingItem('webhook_enabled', String(val), 'notification', '启用 Webhook 外部推送', 'boolean')
-                    }}
-                  />
-                </div>
-
-                {/* 平台选择 */}
-                <div className="flex items-center justify-between p-4">
-                  <div className="space-y-0.5 pr-4">
-                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">推送平台模式</div>
-                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">系统将自动格式化为对应平台的专属富文本或卡片样式</div>
-                  </div>
-                  <Select
-                    value={appConfig.webhookPlatform}
-                    onValueChange={(val) => {
-                      setAppConfig(prev => ({ ...prev, webhookPlatform: val }))
-                      persistSettingItem('webhook_platform', val, 'notification', 'Webhook 推送平台模式', 'string')
-                    }}
-                  >
-                    <SelectTrigger className="w-[155px] h-8 rounded-lg text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl">
-                      <SelectItem value="generic">通用 HTTP POST</SelectItem>
-                      <SelectItem value="wecom">企业微信群机器人</SelectItem>
-                      <SelectItem value="dingtalk">钉钉群自定义机器人</SelectItem>
-                      <SelectItem value="feishu">飞书自定义机器人</SelectItem>
-                      <SelectItem value="discord">Discord Webhook</SelectItem>
-                      <SelectItem value="slack">Slack Webhook</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Webhook 目标地址 */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-2.5">
-                  <div className="space-y-0.5">
-                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">Webhook 目标地址 (URL)</div>
-                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
-                      {appConfig.webhookPlatform === 'wecom' && '企业微信群机器人 Webhook (https://qyapi.weixin.qq.com/...)'}
-                      {appConfig.webhookPlatform === 'dingtalk' && '钉钉机器人 Webhook (https://oapi.dingtalk.com/...)'}
-                      {appConfig.webhookPlatform === 'feishu' && '飞书机器人 Webhook (https://open.feishu.cn/...)'}
-                      {appConfig.webhookPlatform === 'discord' && 'Discord Webhook (https://discord.com/api/webhooks/...)'}
-                      {appConfig.webhookPlatform === 'slack' && 'Slack Incoming Webhook (https://hooks.slack.com/...)'}
-                      {appConfig.webhookPlatform === 'generic' && '接收 POST JSON 的自定义 Webhook 服务端接口'}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-1 max-w-md justify-end">
-                    <Input
-                      value={appConfig.webhookUrl}
-                      onChange={(e) => setAppConfig(prev => ({ ...prev, webhookUrl: e.target.value }))}
-                      placeholder={
-                        appConfig.webhookPlatform === 'wecom' ? 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...' :
-                        appConfig.webhookPlatform === 'dingtalk' ? 'https://oapi.dingtalk.com/robot/send?access_token=...' :
-                        appConfig.webhookPlatform === 'feishu' ? 'https://open.feishu.cn/open-apis/bot/v2/hook/...' :
-                        'https://your-server.com/api/webhook'
-                      }
-                      className="h-8 rounded-lg text-xs font-mono w-full"
-                      onBlur={() => persistSettingItem('webhook_url', appConfig.webhookUrl, 'notification', 'Webhook 目标地址', 'string')}
-                    />
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 rounded-lg text-xs px-2.5 shrink-0"
-                      onClick={() => persistSettingItem('webhook_url', appConfig.webhookUrl, 'notification', 'Webhook 目标地址', 'string')}
-                      disabled={savingKey === 'webhook_url'}
-                    >
-                      保存
-                    </Button>
-                  </div>
-                </div>
-
-                {/* 签名密钥 / Secret */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-2.5">
-                  <div className="space-y-0.5">
-                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">加签密钥 / Secret (可选)</div>
-                    <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
-                      {appConfig.webhookPlatform === 'dingtalk' && '钉钉机器人加签密钥 (SEC 开头)'}
-                      {appConfig.webhookPlatform === 'feishu' && '飞书机器人加签安全密钥'}
-                      {appConfig.webhookPlatform === 'generic' && 'HMAC-SHA256 签名密钥，将在请求头中带入 X-Webhook-Signature'}
-                      {appConfig.webhookPlatform !== 'dingtalk' && appConfig.webhookPlatform !== 'feishu' && appConfig.webhookPlatform !== 'generic' && '可选的安全验证密钥或 Token'}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      type={appConfig.maskSensitiveData ? "password" : "text"}
-                      value={appConfig.webhookSecret}
-                      onChange={(e) => setAppConfig(prev => ({ ...prev, webhookSecret: e.target.value }))}
-                      placeholder="SEC... 或自定义签名密钥"
-                      className="w-[200px] h-8 rounded-lg text-xs font-mono"
-                      onBlur={() => persistSettingItem('webhook_secret', appConfig.webhookSecret, 'notification', 'Webhook 验签/加签密钥', 'string')}
-                    />
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 rounded-lg text-xs px-2.5"
-                      onClick={() => persistSettingItem('webhook_secret', appConfig.webhookSecret, 'notification', 'Webhook 验签/加签密钥', 'string')}
-                      disabled={savingKey === 'webhook_secret'}
-                    >
-                      保存
-                    </Button>
-                  </div>
-                </div>
-
-                {/* 触发事件订阅 */}
-                <div className="p-4 space-y-3 bg-black/[0.01] dark:bg-white/[0.01]">
-                  <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">触发推送事件订阅</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="flex items-center justify-between p-3 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e]">
-                      <div className="space-y-0.5 pr-2">
-                        <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">异地/新设备登录</div>
-                        <div className="text-[10px] text-[#6e6e73] dark:text-[#a1a1a6]">陌生 IP 或设备访问告警</div>
-                      </div>
-                      <Switch
-                        checked={appConfig.webhookEventSuspiciousLogin}
-                        onCheckedChange={(val) => {
-                          setAppConfig(prev => ({ ...prev, webhookEventSuspiciousLogin: val }))
-                        }}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between p-3 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e]">
-                      <div className="space-y-0.5 pr-2">
-                        <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">VIP 卡密兑换</div>
-                        <div className="text-[10px] text-[#6e6e73] dark:text-[#a1a1a6]">激活码核销成功即时推送</div>
-                      </div>
-                      <Switch
-                        checked={appConfig.webhookEventVipActivation}
-                        onCheckedChange={(val) => {
-                          setAppConfig(prev => ({ ...prev, webhookEventVipActivation: val }))
-                        }}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between p-3 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e]">
-                      <div className="space-y-0.5 pr-2">
-                        <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">系统严重异常</div>
-                        <div className="text-[10px] text-[#6e6e73] dark:text-[#a1a1a6]">关键错误与崩溃告警</div>
-                      </div>
-                      <Switch
-                        checked={appConfig.webhookEventSystemError}
-                        onCheckedChange={(val) => {
-                          setAppConfig(prev => ({ ...prev, webhookEventSystemError: val }))
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* 测试 Webhook 推送功能 */}
-                <div className="p-4 bg-emerald-500/5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">Webhook 通道连通性测试</div>
-                    <span className="text-[10px] text-muted-foreground">校验机器人地址与签名配置是否能真实接收消息</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      value={appConfig.webhookUrl}
-                      onChange={(e) => setAppConfig(prev => ({ ...prev, webhookUrl: e.target.value }))}
-                      placeholder="请先在上方输入 Webhook URL 地址"
-                      className="h-8 rounded-lg text-xs flex-1 font-mono"
-                    />
-                    <Button
-                      size="sm"
-                      onClick={handleSendTestWebhook}
-                      disabled={testWebhookSending || !appConfig.webhookUrl}
-                      className="h-8 rounded-lg text-xs px-3 bg-[#0071e3] hover:bg-[#0077ed] text-white shrink-0"
-                    >
-                      {testWebhookSending ? (
-                        <>
-                          <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                          推送中
-                        </>
-                      ) : (
-                        <>
-                          <Send className="mr-1.5 h-3.5 w-3.5" />
-                          发送测试通知
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                  {testWebhookResult && (
-                    <div className={`text-[11px] p-2.5 rounded-xl border ${testWebhookResult.success ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-300'} flex items-center justify-between`}>
-                      <span>{testWebhookResult.message}</span>
-                      {testWebhookResult.durationMs !== undefined && (
-                        <span className="font-mono text-[10px] opacity-80">耗时: {testWebhookResult.durationMs}ms</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
+        <TabsContent value="data" className="space-y-6 outline-none">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
             {/* 卡片 5: 网络与跨域白名单 */}
             <Card className="rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-sm">
               <CardHeader className="pb-3 border-b border-black/[0.05] dark:border-white/[0.06]">

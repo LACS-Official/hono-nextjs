@@ -70,8 +70,12 @@ const nextConfig = {
   // 重定向配置
   async redirects() {
     return [
-      // 移除了 /admin 到 /admin/activation-codes 的重定向
-      // 现在 /admin 将显示仪表板页面
+      // 更新日志仅后台「关于」页面可查看，公开入口统一跳转到后台关于页（未登录会被要求登录）
+      {
+        source: '/changelog',
+        destination: '/admin/about',
+        permanent: false,
+      },
     ]
   },
 
@@ -80,11 +84,11 @@ const nextConfig = {
     return [
       {
         source: '/更新日志',
-        destination: '/changelog',
+        destination: '/admin/about',
       },
       {
         source: '/%E6%9B%B4%E6%96%B0%E6%97%A5%E5%BF%97',
-        destination: '/changelog',
+        destination: '/admin/about',
       },
     ]
   },

@@ -33,7 +33,8 @@ export const changelogData: ChangelogRelease[] = [
       '统一业务库驱动为 drizzle-orm/node-postgres，激活码、IP 地理与系统平台统计全部接入故障转移连接池',
       '取消 Supabase 业务表自动初始化逻辑（业务数据已固定由 Neon 等独立数据库承载），同步精简面板与脚本',
       '移除崩溃日志监控：下线崩溃上报/遥测接口、管理页、相关数据模块与 MCP 工具，聚焦核心业务',
-      '版本号统一升至 v1.5.0：package.json、更新日志数据、CHANGELOG.md、首页、更新日志页、侧边栏与 README 同步更新'
+      '版本号统一升至 v1.5.0：package.json、更新日志数据、CHANGELOG.md、首页、更新日志页、侧边栏与 README 同步更新',
+      '更新日志收口至后台「关于」页面（/admin/about），公开首页不再展示或链接更新日志；系统设置页由整页大卡片改为按「外观偏好 / 安全与访问 / 通知与推送 / 服务与集成 / 网络与数据」分类 Tab 切换'
     ]
   },
   {

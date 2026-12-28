@@ -376,7 +376,7 @@ export default function DbFailoverPanel() {
           <div>
             <div className="text-xs font-medium">数据自动备份</div>
             <div className="text-[11px] text-gray-500">
-              备份对象为当前活跃业务库（主库不可用时自动取健康备库）；保活定时任务每日首次调用时自动执行一次，也可手动立即备份（默认保留最近 14 份）。
+              备份对象为当前活跃业务库（主库不可用时自动取健康备库）；面板自动任务每日首次调用时自动执行一次，也可手动立即备份（默认保留最近 14 份）。
             </div>
           </div>
           <button
@@ -446,7 +446,7 @@ export default function DbFailoverPanel() {
           </div>
         ) : (
           <div className="mt-2 rounded bg-gray-50 p-2 text-[11px] text-gray-500 dark:bg-white/5">
-            暂无备份记录。点击「立即备份」即可生成第一份业务库快照；自动备份会随保活定时任务每日执行。
+            暂无备份记录。点击「立即备份」即可生成第一份业务库快照；自动备份会随面板自动任务每日执行。
           </div>
         )}
       </div>

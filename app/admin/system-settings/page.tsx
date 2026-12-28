@@ -336,7 +336,7 @@ export default function SystemSettingsPage() {
   const [testingCronSecret, setTestingCronSecret] = useState(false)
   const [currentOrigin, setCurrentOrigin] = useState('')
 
-  // Supabase 保活状态
+  // 面板自动任务状态
   const [triggeringKeepAlive, setTriggeringKeepAlive] = useState(false)
   const [keepAliveResult, setKeepAliveResult] = useState<{
     success: boolean
@@ -346,6 +346,7 @@ export default function SystemSettingsPage() {
     probes?: Array<{ table: string; reachable: boolean; rowCount: number | null; durationMs: number; detail?: string }>
     error?: string
     alert?: { sent: boolean; reason?: string }
+    auditCleanup?: { ok: boolean; deleted?: number; retentionDays?: number; cutoff?: string; via?: string; error?: string }
   } | null>(null)
   const [keepAliveLastRun, setKeepAliveLastRun] = useState<string | null>(null)
 
@@ -468,7 +469,7 @@ export default function SystemSettingsPage() {
   }
 
   /**
-   * 手动触发 Supabase 保活探测
+   * 手动触发面板自动任务（Supabase 保活 / 故障转移探测 / 每日备份 / 审计日志清理）
    * 复用系统设置中的 Cron Secret 作为鉴权凭证，行为与 1Panel 外部调度一致
    */
   const handleTriggerKeepAlive = async (sendTestAlert = false) => {
@@ -488,14 +489,19 @@ export default function SystemSettingsPage() {
       if (result.success) {
         const reachable = result.probes?.filter((p: any) => p.reachable).length || 0
         const total = result.probes?.length || 0
+        const cleanup = result.auditCleanup
+        const cleanupHint =
+          cleanup && cleanup.ok
+            ? `审计日志清理 ${cleanup.deleted || 0} 条（保留 ${cleanup.retentionDays || 30} 天）。`
+            : ''
         toast({
-          title: `保活成功 · ${reachable}/${total} 项探针正常`,
-          description: `Supabase 已收到真实查询请求（耗时 ${result.durationMs}ms），免费版项目将保持活跃。${sendTestAlert ? ' 测试告警已尝试推送，请检查告警群。' : ''}`,
+          title: `面板自动任务执行成功 · ${reachable}/${total} 项探针正常`,
+          description: `耗时 ${result.durationMs}ms。${cleanupHint}${sendTestAlert ? ' 测试告警已尝试推送，请检查告警群。' : ''}`,
         })
       } else {
         toast({
           variant: "destructive",
-          title: "保活探针失败",
+          title: "面板自动任务探针失败",
           description: result.error || "无法连接 Supabase 数据库，请检查项目是否已被暂停。",
         })
       }
@@ -506,7 +512,7 @@ export default function SystemSettingsPage() {
       toast({
         variant: "destructive",
         title: "请求异常",
-        description: e?.message || "无法连接保活接口",
+        description: e?.message || "无法连接面板自动任务接口",
       })
     } finally {
       setTriggeringKeepAlive(false)
@@ -3182,7 +3188,7 @@ export default function SystemSettingsPage() {
               </CardContent>
             </Card>
 
-            {/* 卡片 3.5: Supabase 保活监控 */}
+            {/* 卡片 3.5: 面板自动任务（原 Supabase 保活监控，路由不变） */}
             <Card className="rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-sm">
               <CardHeader className="pb-3 border-b border-black/[0.05] dark:border-white/[0.06]">
                 <div className="flex items-center justify-between">
@@ -3192,10 +3198,10 @@ export default function SystemSettingsPage() {
                     </div>
                     <div>
                       <CardTitle className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                        Supabase 保活监控
+                        面板自动任务
                       </CardTitle>
                       <CardDescription className="text-xs text-[#6e6e73] dark:text-[#a1a1a6]">
-                        定时真实查询防止免费版项目因 7 天无活动被暂停
+                        定时保活 Supabase、探测主备数据库、每日自动备份并清理 30 天前审计日志
                       </CardDescription>
                     </div>
                   </div>
@@ -3272,6 +3278,17 @@ export default function SystemSettingsPage() {
                       )}
                     </div>
                   )}
+
+                  {keepAliveResult?.auditCleanup && (
+                    <div className="flex items-center justify-between pt-1 text-[10px] text-muted-foreground">
+                      <span>
+                        审计日志自动清理（保留 {keepAliveResult.auditCleanup.retentionDays || 30} 天）：
+                        {keepAliveResult.auditCleanup.ok
+                          ? `已删除 ${keepAliveResult.auditCleanup.deleted || 0} 条`
+                          : `失败 - ${keepAliveResult.auditCleanup.error || '未知错误'}`}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* 1Panel / crontab 命令 */}
@@ -3279,7 +3296,7 @@ export default function SystemSettingsPage() {
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5">
                       <Terminal className="h-3.5 w-3.5 text-slate-500" />
-                      1Panel 定时保活命令
+                      1Panel 面板自动任务命令
                     </span>
                     <span className="text-[10px] text-muted-foreground">建议每 6 小时一次</span>
                   </div>
@@ -3301,7 +3318,7 @@ export default function SystemSettingsPage() {
                     </Button>
                   </div>
                   <div className="text-[10px] text-muted-foreground">
-                    每 6 小时执行 1 次（每天 4 次）即可避免免费版暂停，无需高频调用。
+                    每 6 小时执行 1 次（每天 4 次）即可避免免费版暂停；同时会顺带执行故障转移探测、每日自动备份与超过 30 天的审计日志清理。路由与命令格式保持不变。
                   </div>
                 </div>
 

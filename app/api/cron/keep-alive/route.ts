@@ -1,11 +1,13 @@
 export const dynamic = 'force-dynamic'
 
 /**
- * Supabase 免费版保活端点
+ * 面板自动任务端点（原「Supabase 保活」任务，路由与调用方式保持不变）
  *
- * 背景：Supabase Free 项目在连续 7 天缺少「用户数据库活动」时会自动暂停。
- * 本端点通过 PostgREST（HTTPS）对项目发起一次真实的数据库查询，产生官方认可的
- * 活动信号，从而在无需升级付费计划的前提下避免被暂停。
+ * 每次调用依次执行：
+ *   1) Supabase 保活探针：通过 PostgREST（HTTPS）发起真实查询，避免 Free 项目 7 天无活动被暂停
+ *   2) 多数据库故障转移健康探测：主库不可用自动切备库 / 恢复自动回切 / Webhook 告警
+ *   3) 每日自动备份（当日首次调用）
+ *   4) 审计日志自动清理：删除 system_settings_audit_log 中超过 30 天的记录
  *
  * 调用方：1Panel / Linux crontab / Vercel Cron / 管理后台
  * 鉴权：与 /api/cron/github-sync 完全一致（Cron Secret / API Key / Vercel Cron / 管理员会话）
@@ -107,7 +109,7 @@ async function sendKeepAliveAlert(content: string, fields: Record<string, string
 
     const result = await sendWebhookNotification({
       event: 'system_error',
-      title: '【保活告警】Supabase 项目连接异常',
+      title: '【面板自动任务告警】Supabase 项目连接异常',
       content,
       fields,
       customConfig: {
@@ -137,7 +139,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: authResult.error || '未授权访问：拒绝执行保活任务',
+          error: authResult.error || '未授权访问：拒绝执行面板自动任务',
           code: 401,
         },
         { status: 401 }
@@ -184,7 +186,7 @@ export async function GET(request: NextRequest) {
 
     if (!anyReachable) {
       const alert = await sendKeepAliveAlert(
-        '保活探针无法连接 Supabase 数据库，项目可能已被暂停或网络异常。请登录 Supabase Dashboard 确认项目状态（暂停后 1 年内可一键恢复，数据不丢失）。',
+        '面板自动任务探针无法连接 Supabase 数据库，项目可能已被暂停或网络异常。请登录 Supabase Dashboard 确认项目状态（暂停后 1 年内可一键恢复，数据不丢失）。',
         {
           '触发时间': beijingTime,
           '鉴权方式': authResult.authType || 'unknown',
@@ -192,11 +194,11 @@ export async function GET(request: NextRequest) {
           '耗时': `${totalDurationMs}ms`,
         }
       )
-      console.error('[CRON_KEEP_ALIVE] 保活探针失败:', JSON.stringify(probes))
+      console.error('[CRON_KEEP_ALIVE] 面板自动任务探针失败:', JSON.stringify(probes))
       return NextResponse.json(
         {
           success: false,
-          error: 'Supabase 保活探针失败：所有数据库查询均不可达',
+          error: '面板自动任务探针失败：所有数据库查询均不可达',
           code: 503,
           timestamp,
           authType: authResult.authType,
@@ -212,7 +214,7 @@ export async function GET(request: NextRequest) {
     // 可选：?alert=1 时成功也推送一条通知，用于验证告警通道连通性
     let testAlert: Awaited<ReturnType<typeof sendKeepAliveAlert>> | undefined
     if (request.nextUrl.searchParams.get('alert') === '1') {
-      testAlert = await sendKeepAliveAlert('这是一条保活成功后的通道测试通知，收到即表示告警链路正常。', {
+      testAlert = await sendKeepAliveAlert('这是一条面板自动任务执行成功后的通道测试通知，收到即表示告警链路正常。', {
         '触发时间': beijingTime,
         '鉴权方式': authResult.authType || 'unknown',
         '探针结果': probes.map((p) => `${p.table}: ${p.reachable ? '正常' : p.detail}`).join(' | '),
@@ -220,7 +222,7 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    // 每日自动备份：每次保活调用时检查「今天（北京时间）是否已有成功备份」，未备份则自动执行一次。
+    // 每日自动备份：每次面板自动任务调用时检查「今天（北京时间）是否已有成功备份」，未备份则自动执行一次。
     // ?backup=0 跳过；?backup=1 强制执行一次（不看今日是否已备份）。
     let backup: any = null
     const backupParam = request.nextUrl.searchParams.get('backup')
@@ -250,28 +252,39 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // 审计日志自动清理：删除 system_settings_audit_log 中超过 30 天的记录（存储在 Supabase 系统设置库）。
+    let auditCleanup: any = null
+    try {
+      const { AuditLogService } = await import('@/lib/audit-log-service')
+      auditCleanup = await AuditLogService.cleanupExpiredAuditLogs()
+    } catch (acErr: any) {
+      auditCleanup = { ok: false, deleted: 0, error: acErr?.message || '审计日志清理异常' }
+    }
+
     const host = request.headers.get('host') || 'admin.lacs.cc'
     const protocol = request.headers.get('x-forwarded-proto') || 'https'
     const secretHint = 'YOUR_CRON_SECRET'
 
     return NextResponse.json({
       success: true,
-      message: '保活成功：Supabase 数据库已收到真实查询请求，项目将保持活跃状态。',
+      message: '面板自动任务执行成功：Supabase 数据库已收到真实查询请求，项目将保持活跃状态。',
       code: 200,
       timestamp,
       authType: authResult.authType,
       probes,
       failover,
       backup,
+      auditCleanup,
       durationMs: Date.now() - startedAt,
       host,
       suggestions: {
-        frequency: '每 6 小时执行一次（每天 4 次）已足够避免免费版暂停，无需高频调用；同时每次调用会顺带探测主/备数据库并在故障时自动切换与 Webhook 告警，且每日首次调用会自动完成一次数据备份。',
+        frequency: '每 6 小时执行一次（每天 4 次）已足够避免免费版暂停，无需高频调用；每次调用还会探测主/备数据库并在故障时自动切换与 Webhook 告警、每日首次调用自动完成一次数据备份、并清理超过 30 天的审计日志。',
         onePanelCommand: `curl -sS -H "Authorization: Bearer ${secretHint}" "${protocol}://${host}/api/cron/keep-alive"`,
         queryCommand: `curl -sS "${protocol}://${host}/api/cron/keep-alive?token=${secretHint}"`,
         crontabExample: `0 */6 * * * curl -sS -H "Authorization: Bearer ${secretHint}" "${protocol}://${host}/api/cron/keep-alive" >> /var/log/supabase-keepalive.log 2>&1`,
         verifyAlertChannel: `在 URL 后追加 ?alert=1 可主动推送一条测试告警，验证 Webhook 通道是否正常。`,
         backupControls: `?backup=0 跳过自动备份；?backup=1 立即强制执行一次备份；也可单独定时调用 /api/cron/db-backup。`,
+        auditRetention: `审计日志（system_settings_audit_log）保留 30 天，每次调用本端点都会自动删除超期记录。`,
       },
       ...(authResult.notice ? { notice: authResult.notice } : {}),
       ...(testAlert ? { testAlert } : {}),
@@ -281,7 +294,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error?.message || '保活任务执行过程中发生内部错误',
+        error: error?.message || '面板自动任务执行过程中发生内部错误',
         code: 500,
       },
       { status: 500 }

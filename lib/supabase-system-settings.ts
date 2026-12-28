@@ -35,7 +35,7 @@ export function formatAuditLogFromDb(row: any) {
     userAgent: row.user_agent,
     ipAddress: row.ip_address,
     timestamp: row.timestamp ? new Date(row.timestamp) : new Date(),
-    settingKey: row.system_settings?.key || row.setting_key,
+    settingKey: row.system_settings?.key || row.setting_key || row.setting_id,
     settingCategory: row.system_settings?.category || row.setting_category,
   }
 }
@@ -273,9 +273,11 @@ export const SupabaseSystemSettingsService = {
     const from = (page - 1) * limit
     const to = from + limit - 1
 
+    // 不依赖外键关系嵌入查询（system_settings_audit_log 未建 FK 时 PostgREST 会报 PGRST200），
+    // 改为先查日志，再按 setting_id 批量补全键名与分类。
     let query = supabase
       .from('system_settings_audit_log')
-      .select('*, system_settings(key, category)', { count: 'exact' })
+      .select('*', { count: 'exact' })
 
     if (options.settingId) {
       query = query.eq('setting_id', options.settingId)
@@ -301,7 +303,28 @@ export const SupabaseSystemSettingsService = {
       throw new Error(`[Supabase] 获取审计日志失败: ${error.message}`)
     }
 
-    const auditLogs = (data || []).map(formatAuditLogFromDb)
+    const rows = (data || []).map((row: any) => ({ ...row }))
+    const settingIds = Array.from(
+      new Set(rows.map((r: any) => r.setting_id).filter((id: any) => typeof id === 'string' && id))
+    ) as string[]
+    if (settingIds.length > 0) {
+      const { data: settingsData, error: settingsErr } = await supabase
+        .from('system_settings')
+        .select('id, key, category')
+        .in('id', settingIds)
+      if (!settingsErr && Array.isArray(settingsData)) {
+        const map = new Map<string, any>(settingsData.map((s: any) => [s.id, s]))
+        for (const row of rows) {
+          const setting = map.get(row.setting_id)
+          if (setting) {
+            row.setting_key = row.setting_key || setting.key
+            row.setting_category = row.setting_category || setting.category
+          }
+        }
+      }
+    }
+
+    const auditLogs = rows.map(formatAuditLogFromDb)
     const total = count || auditLogs.length
 
     return {

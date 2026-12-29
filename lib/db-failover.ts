@@ -564,6 +564,48 @@ export async function runOnInactiveCandidate<T>(
   throw lastErr || new Error('没有可用的独立备库')
 }
 
+/** 单次探测超时（毫秒）与重试间隔，避免瞬时网络抖动被误判为数据库不可用 */
+const PROBE_ATTEMPT_TIMEOUT_MS = 4000
+const PROBE_RETRY_DELAY_MS = 800
+const PROBE_MAX_ATTEMPTS = 2
+
+function withProbeTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`探测超时（${ms}ms）`)), ms)
+    promise.then(
+      (v) => {
+        clearTimeout(timer)
+        resolve(v)
+      },
+      (e) => {
+        clearTimeout(timer)
+        reject(e)
+      }
+    )
+  })
+}
+
+/**
+ * 健康探测单个候选库：失败后自动重试，只有连续多次探测失败才判定为不可用，
+ * 防止单次连接超时/冷启动抖动触发误告警或误切换。
+ */
+async function probeCandidate(c: CandidateRuntime): Promise<void> {
+  let lastErr: unknown = null
+  for (let attempt = 1; attempt <= PROBE_MAX_ATTEMPTS; attempt++) {
+    try {
+      await withProbeTimeout(c.pool.query('SELECT 1'), PROBE_ATTEMPT_TIMEOUT_MS)
+      return
+    } catch (err) {
+      lastErr = err
+      if (attempt < PROBE_MAX_ATTEMPTS) {
+        await new Promise((resolve) => setTimeout(resolve, PROBE_RETRY_DELAY_MS))
+      }
+    }
+  }
+  const msg = String((lastErr as { message?: string })?.message || lastErr || '探测失败')
+  throw new Error(`连续 ${PROBE_MAX_ATTEMPTS} 次探测失败（已重试）: ${msg}`)
+}
+
 /** 主动探测所有启用候选库；主库恢复后自动回切，主库失败时切到健康备库 */
 export async function runFailoverHealthCheck(opts: { reload?: boolean } = {}): Promise<FailoverStatus> {
   await ensureRuntime(Boolean(opts.reload))
@@ -571,7 +613,7 @@ export async function runFailoverHealthCheck(opts: { reload?: boolean } = {}): P
   await Promise.all(
     rt.candidates.map(async (c, idx) => {
       try {
-        await c.pool.query('SELECT 1')
+        await probeCandidate(c)
         markSuccess(idx)
       } catch (err) {
         markFailure(idx, err)
@@ -591,23 +633,53 @@ export async function runFailoverHealthCheck(opts: { reload?: boolean } = {}): P
     }
   }
 
-  // 所有候选库都不可用（无法切换）：发送严重告警（5 分钟节流）
+  // 所有【启用】候选库均探测失败：
+  // - 有多个启用候选（主库 + 备库）时才提示「所有候选数据库均不可用」；
+  // - 仅 1 个启用候选（没有可用备库）时，如实提示「主库不可用且当前无可用备库」，不夸大故障范围。
+  const disabledCandidates = (rt.rawConfig?.candidates || []).filter((c) => c.enabled === false && !isSupabaseHost(c.url))
   if (rt.candidates.length > 0 && rt.candidates.every((c) => !c.healthy)) {
-    void sendFailoverAlert({
-      key: 'db-all-down',
-      title: '【数据库严重告警】所有候选数据库均不可用',
-      content: '主库与全部备库均无法连接，业务读写可能已经失败，请立即检查各数据库服务商状态与配额。',
-      fields: {
-        '活跃库': `${rt.candidates[rt.activeIndex]?.name || '未知'} (${rt.candidates[rt.activeIndex]?.host || 'unknown'})`,
-        '错误摘要': rt.candidates
-          .map((c) => `${c.name}: ${(c.lastError || '不可用').slice(0, 80)}`)
-          .join(' | ')
-          .slice(0, 500),
-        '时间': new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }),
-        '已自动切换次数': rt.switchCount,
-      },
-      windowMs: 5 * 60_000,
-    })
+    const active = rt.candidates[rt.activeIndex] || rt.candidates[0]
+    const time = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
+    const errorSummary = rt.candidates
+      .map((c) => `${c.name}: ${(c.lastError || '不可用').slice(0, 100)}`)
+      .join(' | ')
+      .slice(0, 500)
+    const disabledSummary = disabledCandidates.length
+      ? disabledCandidates.map((c) => `${c.name}${c.note ? `（${c.note}）` : ''}`).join(' | ').slice(0, 300)
+      : '无'
+
+    if (rt.candidates.length > 1) {
+      void sendFailoverAlert({
+        key: 'db-all-down',
+        title: '【数据库严重告警】所有候选数据库均不可用',
+        content: `主库与全部 ${rt.candidates.length - 1} 个备库连续多次健康探测均失败，业务读写可能已经失败，请立即检查各数据库服务商状态与配额。`,
+        fields: {
+          '活跃库': `${active.name} (${active.host})`,
+          '错误摘要': errorSummary,
+          '探测方式': `每个候选库连续探测 ${PROBE_MAX_ATTEMPTS} 次（单次超时 ${PROBE_ATTEMPT_TIMEOUT_MS}ms），全部失败后才告警`,
+          '已停用候选': disabledSummary,
+          '时间': time,
+          '已自动切换次数': rt.switchCount,
+        },
+        windowMs: 5 * 60_000,
+      })
+    } else {
+      void sendFailoverAlert({
+        key: 'db-primary-down-no-backup',
+        title: '【数据库告警】业务主库不可用（当前无可用备库）',
+        content: `业务主库 ${active.name} 连续 ${PROBE_MAX_ATTEMPTS} 次健康探测失败（已自动重试），且当前没有启用的备库可自动切换。若为主库瞬时网络抖动，请结合实际业务访问情况判断；如需高可用，请启用或添加第二个业务数据库作为备库。`,
+        fields: {
+          '活跃库': `${active.name} (${active.host})`,
+          '探测结果': errorSummary,
+          '探测方式': `连续探测 ${PROBE_MAX_ATTEMPTS} 次（单次超时 ${PROBE_ATTEMPT_TIMEOUT_MS}ms），全部失败后才告警`,
+          '可用备库': '无（0 个启用的备库）',
+          '已停用候选': disabledSummary,
+          '时间': time,
+          '已自动切换次数': rt.switchCount,
+        },
+        windowMs: 5 * 60_000,
+      })
+    }
   } else if (!switchedThisRound && rt.candidates[0] && !rt.candidates[0].healthy && rt.activeIndex !== 0) {
     // 主库不健康但活跃在备库（通常是此前已切换过）：不重复刷屏
   }

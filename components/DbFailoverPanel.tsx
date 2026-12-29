@@ -237,6 +237,12 @@ export default function DbFailoverPanel() {
         </div>
       )}
 
+      {status && status.candidates.length === 1 && (
+        <div className="rounded bg-amber-50 p-2 text-[11px] leading-relaxed text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+          当前仅启用 1 个业务数据候选库（无可用备库）：主库不可用时只能告警，无法自动切换。如需高可用，请启用或添加第二个业务数据库作为备库。
+        </div>
+      )}
+
       {status?.lastSwitchReason && (
         <div className="rounded bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
           最近切换：{status.lastSwitchReason}

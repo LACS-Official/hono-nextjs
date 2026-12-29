@@ -159,7 +159,7 @@ export async function GET(request: NextRequest) {
       const { runFailoverHealthCheck } = await import('@/lib/db-failover')
       const status = await Promise.race([
         runFailoverHealthCheck({ reload: true }),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 7000)),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 12000)),
       ])
       if (status) {
         failover = {

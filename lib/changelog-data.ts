@@ -35,7 +35,8 @@ export const changelogData: ChangelogRelease[] = [
       '移除崩溃日志监控：下线崩溃上报/遥测接口、管理页、相关数据模块与 MCP 工具，聚焦核心业务',
       '版本号统一升至 v1.5.0：package.json、更新日志数据、CHANGELOG.md、首页、更新日志页、侧边栏与 README 同步更新',
       '更新日志收口至后台「关于」页面（/admin/about），公开首页不再展示或链接更新日志；系统设置页由整页大卡片改为按「外观偏好 / 安全与访问 / 通知与推送 / 服务与集成 / 网络与数据」分类 Tab 切换',
-      '修复设置审计日志不生效：变更记录持久化写入 Supabase system_settings_audit_log（REST 优先 + PostgreSQL 兜底），并修正日志查询的外键嵌入报错；面板自动任务每次调用自动清理超过 30 天的审计日志;「Supabase 保活监控」更名为「面板自动任务」，原 /api/cron/keep-alive 路由与调用命令保持不变'
+      '修复设置审计日志不生效：变更记录持久化写入 Supabase system_settings_audit_log（REST 优先 + PostgreSQL 兜底），并修正日志查询的外键嵌入报错；面板自动任务每次调用自动清理超过 30 天的审计日志;「Supabase 保活监控」更名为「面板自动任务」，原 /api/cron/keep-alive 路由与调用命令保持不变',
+      '数据库健康探测防误报：每个候选库连续探测 2 次（单次 4s 超时）全部失败才判定不可用；无可用备库时告警改为「业务主库不可用（当前无可用备库）」，不再误报「所有候选数据库均不可用」'
     ]
   },
   {

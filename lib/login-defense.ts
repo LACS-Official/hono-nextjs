@@ -1,6 +1,5 @@
 import { v4 as uuidv4 } from 'uuid'
 import { SupabaseSystemSettingsService } from '@/lib/supabase-system-settings'
-import { sendWebhookNotification } from '@/lib/webhook-service'
 
 interface FailAttemptRecord {
   count: number
@@ -230,10 +229,10 @@ export async function recordLoginFailure(
       }
     }
 
-    // C. 触发机器人告警通知
-    sendWebhookNotification({
+    // C. 触发告警通知（Webhook + 告警邮件，写入告警中心）
+    import('@/lib/alert-center').then(({ dispatchAlert }) => dispatchAlert({
       event: 'suspicious_login',
-      title: '🚨 [安全警报] 触发防暴力破解自动封禁',
+      title: '[安全警报] 触发防暴力破解自动封禁',
       content: `系统检测到来自 IP ${ip} 的高危暴力破解行为（连续登录失败达到 ${MAX_LOGIN_ATTEMPTS} 次），已自动将其列入安全黑名单并锁定 ${LOCKOUT_DURATION_MINUTES} 分钟！`,
       fields: {
         '尝试账号': email || '未指定',
@@ -241,9 +240,9 @@ export async function recordLoginFailure(
         '失败次数': `${count} 次`,
         '封锁周期': `${LOCKOUT_DURATION_MINUTES} 分钟`,
         '解除时间': expiresAt.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }),
-        '防御机制': '1Panel 风格多重防爆破拦截',
+        '防御机制': '登录防爆破自动封禁',
       },
-    }).catch(e => console.error('[Defense Webhook Notify Error]:', e))
+    })).catch(e => console.error('[Defense Alert Notify Error]:', e))
 
     // 清理该 IP 的失败尝试缓存
     failureCache.delete(ip)

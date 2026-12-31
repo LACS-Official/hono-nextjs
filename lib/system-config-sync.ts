@@ -40,6 +40,10 @@ export const SETTING_TO_ENV_MAP: Record<string, string> = {
   webhook_secret: 'WEBHOOK_SECRET',
   webhook_platform: 'WEBHOOK_PLATFORM',
   webhook_events: 'WEBHOOK_EVENTS',
+
+  // 告警邮件通道
+  alert_email_enabled: 'ALERT_EMAIL_ENABLED',
+  alert_email_to: 'ALERT_EMAIL_TO',
 }
 
 /**

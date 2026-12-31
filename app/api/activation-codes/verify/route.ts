@@ -202,9 +202,9 @@ export async function POST(request: NextRequest) {
         : '激活码已过期（但已成功激活）'
     }
 
-    // 异步触发 Webhook 卡密核销激活通知
-    import('@/lib/webhook-service').then(({ sendWebhookNotification }) => {
-      sendWebhookNotification({
+    // 异步触发卡密核销激活通知（Webhook + 告警邮件）
+    import('@/lib/alert-center').then(({ dispatchAlert }) => {
+      dispatchAlert({
         event: 'vip_activation',
         title: 'VIP 卡密兑换激活提醒',
         content: `卡密 [${updatedCode.code}] 已成功核销激活。`,

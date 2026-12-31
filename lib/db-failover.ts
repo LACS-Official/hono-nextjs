@@ -270,21 +270,13 @@ async function sendFailoverAlert(params: {
   try {
     const { initSystemConfigFromDb } = await import('./system-config-sync')
     await initSystemConfigFromDb().catch(() => {})
-    const { getWebhookConfig, sendWebhookNotification } = await import('./webhook-service')
-    const config = getWebhookConfig()
-    if (!config.enabled || !config.url) return
-    await sendWebhookNotification({
+    const { dispatchAlert } = await import('./alert-center')
+    await dispatchAlert({
       event: 'system_error',
       title: params.title,
       content: params.content,
       fields: params.fields,
-      customConfig: {
-        enabled: config.enabled,
-        url: config.url,
-        secret: config.secret,
-        platform: config.platform,
-        events: config.events,
-      },
+      force: true,
     })
   } catch (err) {
     console.warn('[db-failover] 发送告警通知失败:', (err as Error)?.message || err)
@@ -604,6 +596,24 @@ export async function runOnInactiveCandidate<T>(
     }
   }
   throw lastErr || new Error('没有可用的独立备库')
+}
+
+/** 在指定候选库上执行操作（仅限运行时已启用的非 Supabase 候选库），用于备份恢复等定向运维 */
+export async function withCandidatePool<T>(
+  id: string,
+  fn: (pool: Pool, cand: { id: string; name: string; host: string; database: string; active: boolean }) => Promise<T>
+): Promise<T> {
+  await ensureRuntime()
+  const idx = rt.candidates.findIndex((c) => c.id === id && c.enabled)
+  if (idx < 0) throw new Error(`未找到已启用的非 Supabase 候选库：${id}`)
+  const cand = rt.candidates[idx]
+  return fn(cand.pool, {
+    id: cand.id,
+    name: cand.name,
+    host: cand.host,
+    database: cand.database,
+    active: idx === rt.activeIndex,
+  })
 }
 
 /** 探测超时 / 重试策略来自 rt.tuning（默认 4000ms 超时、2 次尝试、800ms 间隔），避免瞬时抖动误判 */

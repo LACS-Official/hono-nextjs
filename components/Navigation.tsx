@@ -21,7 +21,8 @@ import {
   Info,
   BookOpen,
   BadgeInfo,
-  History
+  History,
+  Timer
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -91,7 +92,11 @@ const NAV_GROUPS: NavGroup[] = [
   {
     id: 'system',
     title: '系统',
-    items: [{ href: '/admin/system-settings', icon: Settings, label: '系统设置' }],
+    items: [
+      { href: '/admin/system-settings', icon: Settings, label: '系统设置' },
+      { href: '/admin/auto-task', icon: Timer, label: '面板自动任务' },
+      { href: '/admin/alerts', icon: Bell, label: '告警中心' },
+    ],
   },
   {
     id: 'help',

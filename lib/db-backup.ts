@@ -17,8 +17,8 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { gzipSync } from 'node:zlib'
-import { failoverPool, getFailoverStatusEnsured, runOnInactiveCandidate } from './db-failover'
+import { gzipSync, gunzipSync } from 'node:zlib'
+import { failoverPool, getFailoverStatusEnsured, runOnInactiveCandidate, withCandidatePool } from './db-failover'
 import {
   getSupabaseRestConfig,
   readSystemSettingRow,
@@ -36,7 +36,7 @@ const AUTO_BACKUP_RETRY_MS = 60 * 60_000
 export interface DbBackupRecord {
   id: string
   createdAt: string
-  trigger: 'manual' | 'daily' | 'cron'
+  trigger: 'manual' | 'daily' | 'cron' | 'pre-restore'
   status: 'success' | 'failed'
   tableCount?: number
   rowCount?: number
@@ -276,7 +276,10 @@ interface SnapshotTable {
   rows: Record<string, unknown>[]
 }
 
-async function buildSnapshot(): Promise<{
+async function buildSnapshot(opts: {
+  query?: QueryFn
+  source?: { host: string; database: string }
+} = {}): Promise<{
   snapshot: {
     version: number
     createdAt: string
@@ -286,24 +289,26 @@ async function buildSnapshot(): Promise<{
   tableCount: number
   rowCount: number
 }> {
-  const tableRes = await failoverPool.query(
+  const query: QueryFn = opts.query || ((text, values) => failoverPool.query(text, values))
+  const tableRes = await query(
     `SELECT table_name FROM information_schema.tables
       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
       ORDER BY table_name`
   )
+  // _lacs_ 前缀为内部表（例如 _lacs_db_backups 备份存储），不进入快照也不参与恢复
   const tableNames = (tableRes.rows || [])
     .map((r: any) => String(r.table_name || ''))
-    .filter(Boolean)
+    .filter((n: string) => Boolean(n) && !n.startsWith('_lacs_'))
   if (!tableNames.length) {
     throw new Error('当前业务库没有任何 public 表，无法备份')
   }
 
-  const status = await getFailoverStatusEnsured().catch(() => null)
+  const status = opts.source ? null : await getFailoverStatusEnsured().catch(() => null)
   const tables: Record<string, SnapshotTable> = {}
   let rowCount = 0
 
   for (const name of tableNames) {
-    const res = await failoverPool.query(`SELECT * FROM public.${quoteIdent(name)}`)
+    const res = await query(`SELECT * FROM public.${quoteIdent(name)}`)
     const rows = (res.rows || []) as Record<string, unknown>[]
     const columns = res.fields?.length
       ? res.fields.map((f: any) => String(f.name))
@@ -319,8 +324,8 @@ async function buildSnapshot(): Promise<{
       version: 1,
       createdAt: new Date().toISOString(),
       source: {
-        host: status?.activeHost || 'unknown',
-        database: status?.activeDatabase || 'postgres',
+        host: opts.source?.host || status?.activeHost || 'unknown',
+        database: opts.source?.database || status?.activeDatabase || 'postgres',
       },
       tables,
     },
@@ -415,7 +420,9 @@ async function saveToSettingsDbBackupTable(params: BackupDbWriteParams): Promise
 }
 
 /** 立即执行一次数据库备份 */
-export async function runDatabaseBackup(opts: { trigger?: DbBackupRecord['trigger'] } = {}): Promise<DbBackupRecord> {
+export async function runDatabaseBackup(
+  opts: { trigger?: DbBackupRecord['trigger']; query?: QueryFn; source?: { host: string; database: string } } = {}
+): Promise<DbBackupRecord> {
   const start = Date.now()
   const trigger = opts.trigger || 'manual'
   const now = new Date()
@@ -427,7 +434,7 @@ export async function runDatabaseBackup(opts: { trigger?: DbBackupRecord['trigge
   }
 
   try {
-    const { snapshot, tableCount, rowCount } = await buildSnapshot()
+    const { snapshot, tableCount, rowCount } = await buildSnapshot({ query: opts.query, source: opts.source })
     record.sourceHost = snapshot.source.host
     record.sourceDatabase = snapshot.source.database
     record.tableCount = tableCount
@@ -553,4 +560,342 @@ export async function runDailyBackupIfDue(opts: { force?: boolean } = {}): Promi
   }
   const record = await runDatabaseBackup({ trigger: 'daily' })
   return { ran: true, record }
+}
+
+// ---------------------------------------------------------------------------
+// 备份读取 / 下载 / 恢复
+// ---------------------------------------------------------------------------
+
+export class BackupValidationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'BackupValidationError'
+  }
+}
+
+function backupFilenameFromRecord(record: DbBackupRecord): string {
+  const loc = record.location || ''
+  const m = loc.match(/db-backup-[^/\\:]+\.json\.gz/)
+  if (m) return m[0]
+  return `${record.id}.json.gz`
+}
+
+async function readBackupBytesFromDb(query: QueryFn, id: string): Promise<Uint8Array | null> {
+  try {
+    const res = await query(`SELECT data FROM public._lacs_db_backups WHERE id = $1 LIMIT 1`, [id])
+    const data = res?.rows?.[0]?.data
+    if (!data) return null
+    return new Uint8Array(Buffer.isBuffer(data) ? data : Buffer.from(data))
+  } catch (err) {
+    // 备份表尚未创建时按「未找到」处理，继续尝试其它来源
+    if (/does not exist|42P01/i.test(String((err as Error)?.message || err))) return null
+    throw err
+  }
+}
+
+async function readBackupBytesFromSettingsDb(id: string): Promise<Uint8Array | null> {
+  const connectionString = systemSettingsConnectionString()
+  if (!connectionString) return null
+  const { Client } = await import('pg')
+  const local =
+    /(^|[/@])(localhost|127\.0\.0\.1)([:/]|$)/i.test(connectionString) || /[?&]sslmode=disable/i.test(connectionString)
+  const client = new Client({
+    connectionString,
+    ssl: local ? undefined : { rejectUnauthorized: false },
+    connectionTimeoutMillis: 6000,
+    query_timeout: 30_000,
+  } as any)
+  try {
+    await client.connect()
+    return await readBackupBytesFromDb((text, values) => client.query(text, values), id)
+  } finally {
+    await client.end().catch(() => {})
+  }
+}
+
+/** 读取备份文件内容并按记录中的 sha256 校验，来源按记录存储位置依次回退 */
+export async function getBackupBytes(record: DbBackupRecord): Promise<{ filename: string; data: Uint8Array }> {
+  const filename = backupFilenameFromRecord(record)
+  const errors: string[] = []
+  let data: Uint8Array | null = null
+  const storage = record.storage || ''
+
+  const tryStorage = async () => {
+    if (storage === 'supabase-storage') {
+      const rest = getSupabaseRestConfig()
+      const key = storageServiceKey()
+      if (!rest || !key) throw new Error('未配置 Supabase service_role 密钥')
+      const res = await fetch(
+        `${rest.url}/storage/v1/object/${encodeURIComponent(STORAGE_BUCKET)}/${encodeURIComponent(filename)}`,
+        {
+          headers: { apikey: key, Authorization: `Bearer ${key}` },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(30_000),
+        }
+      )
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      data = new Uint8Array(await res.arrayBuffer())
+    } else if (storage === 'backup-db') {
+      try {
+        data = await runOnInactiveCandidate(async (pool) => await readBackupBytesFromDb((t, v) => pool.query(t, v), record.id))
+      } catch (err) {
+        errors.push(`备库读取失败: ${String((err as Error)?.message || err).slice(0, 160)}`)
+      }
+      if (!data) data = await readBackupBytesFromSettingsDb(record.id)
+    } else if (storage === 'local') {
+      const file = path.join(localBackupDir(), filename)
+      data = new Uint8Array(fs.readFileSync(file))
+    } else {
+      throw new Error('未知的备份存储位置')
+    }
+  }
+
+  try {
+    await tryStorage()
+  } catch (err) {
+    errors.push(String((err as Error)?.message || err).slice(0, 160))
+  }
+
+  // 记录中的存储位置不可用时，再按其余来源兜底
+  if (!data) {
+    if (storage !== 'supabase-storage') {
+      const rest = getSupabaseRestConfig()
+      const key = storageServiceKey()
+      if (rest && key) {
+        try {
+          const res = await fetch(
+            `${rest.url}/storage/v1/object/${encodeURIComponent(STORAGE_BUCKET)}/${encodeURIComponent(filename)}`,
+            {
+              headers: { apikey: key, Authorization: `Bearer ${key}` },
+              cache: 'no-store',
+              signal: AbortSignal.timeout(30_000),
+            }
+          )
+          if (res.ok) data = new Uint8Array(await res.arrayBuffer())
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    if (!data) {
+      try {
+        data = await readBackupBytesFromSettingsDb(record.id)
+      } catch (err) {
+        errors.push(`Supabase 备份存储读取失败: ${String((err as Error)?.message || err).slice(0, 160)}`)
+      }
+    }
+    if (!data && !process.env.VERCEL) {
+      try {
+        data = new Uint8Array(fs.readFileSync(path.join(localBackupDir(), filename)))
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  if (!data) throw new Error(`备份文件不可用：${errors.join(' ; ') || '所有存储来源均未找到该备份'}`)
+
+  if (record.sha256) {
+    const actual = crypto.createHash('sha256').update(data).digest('hex')
+    if (actual !== record.sha256) throw new Error('备份文件校验失败：sha256 与备份记录不一致')
+  }
+  return { filename, data }
+}
+
+export interface DbRestoreResult {
+  backupId: string
+  target: { id: string; name: string; host: string; database: string }
+  preRestoreBackupId: string | null
+  restoredTables: string[]
+  skippedTables: string[]
+  restoredRows: number
+  warnings: string[]
+  durationMs: number
+}
+
+function restoreValue(value: unknown): unknown {
+  if (value === undefined || value === null) return null
+  if (typeof value === 'object') {
+    const v = value as any
+    // JSON 序列化后的 bytea 会变成 { type: 'Buffer', data: [...] }
+    if (v.type === 'Buffer' && Array.isArray(v.data)) return Buffer.from(v.data)
+  }
+  return value
+}
+
+/**
+ * 把指定备份恢复到某个候选库。
+ * 安全约束：必须输入目标库名确认；恢复前先对目标库做一次快照（trigger=pre-restore），快照失败则中止；
+ * 恢复在单个事务内执行，失败整体回滚；只恢复快照与目标库都存在的表，_lacs_ 内部表不参与。
+ */
+export async function restoreBackupToCandidate(input: {
+  backupId: string
+  targetId: string
+  confirmName: string
+}): Promise<DbRestoreResult> {
+  const started = Date.now()
+  const backupId = String(input.backupId || '').trim()
+  const targetId = String(input.targetId || '').trim()
+  const confirmName = String(input.confirmName || '').trim()
+  if (!backupId) throw new BackupValidationError('缺少备份 ID')
+  if (!targetId) throw new BackupValidationError('请选择恢复目标库')
+
+  const history = await readBackupHistory()
+  const record = history.find((h) => h.id === backupId)
+  if (!record) throw new BackupValidationError('备份记录不存在')
+  if (record.status !== 'success') throw new BackupValidationError('该记录不是成功备份，不能用于恢复')
+
+  const { data } = await getBackupBytes(record)
+  let snapshot: any
+  try {
+    snapshot = JSON.parse(gunzipSync(data as unknown as Uint8Array<ArrayBuffer>).toString('utf8'))
+  } catch (err) {
+    throw new Error(`备份文件解压或解析失败：${String((err as Error)?.message || err).slice(0, 160)}`)
+  }
+  if (!snapshot || typeof snapshot.tables !== 'object' || !snapshot.tables) {
+    throw new Error('备份文件格式不正确：缺少 tables')
+  }
+  const snapshotTables = snapshot.tables as Record<string, SnapshotTable>
+
+  return withCandidatePool(targetId, async (pool, cand) => {
+    if (confirmName !== cand.database) {
+      throw new BackupValidationError(`确认库名不匹配：请输入目标库名「${cand.database}」`)
+    }
+
+    // 1) 恢复前快照（仅针对目标库），失败则中止恢复
+    let preRestoreBackupId: string | null = null
+    try {
+      const pre = await runDatabaseBackup({
+        trigger: 'pre-restore',
+        query: (text, values) => pool.query(text, values),
+        source: { host: cand.host, database: cand.database },
+      })
+      if (pre.status !== 'success') throw new Error(pre.error || '未知错误')
+      preRestoreBackupId = pre.id
+    } catch (err) {
+      throw new Error(`恢复前快照失败，已中止恢复：${String((err as Error)?.message || err).slice(0, 200)}`)
+    }
+
+    const warnings: string[] = []
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+
+      const existingRes = await client.query(
+        `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`
+      )
+      const existing = new Set((existingRes.rows || []).map((r: any) => String(r.table_name)))
+      const snapshotNames = Object.keys(snapshotTables).filter((n) => !n.startsWith('_lacs_'))
+      const toRestore = snapshotNames.filter((n) => existing.has(n))
+      const skippedTables = snapshotNames.filter((n) => !existing.has(n))
+      if (!toRestore.length) {
+        throw new BackupValidationError('目标库中没有与备份匹配的表，已取消恢复')
+      }
+
+      const colsRes = await client.query(
+        `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'`
+      )
+      const targetColumns = new Map<string, Set<string>>()
+      for (const row of colsRes.rows || []) {
+        const t = String(row.table_name)
+        if (!targetColumns.has(t)) targetColumns.set(t, new Set())
+        targetColumns.get(t)!.add(String(row.column_name))
+      }
+
+      // 关闭外键与触发器检查（无权限时忽略，仍通过单条 TRUNCATE 处理表间引用）
+      await client.query('SAVEPOINT sp_replica')
+      try {
+        await client.query(`SET LOCAL session_replication_role = 'replica'`)
+        await client.query('RELEASE SAVEPOINT sp_replica')
+      } catch {
+        await client.query('ROLLBACK TO SAVEPOINT sp_replica')
+      }
+
+      const tableList = toRestore.map((n) => `public.${quoteIdent(n)}`).join(', ')
+      await client.query(`TRUNCATE TABLE ${tableList} RESTART IDENTITY`)
+
+      let restoredRows = 0
+      for (const name of toRestore) {
+        const table = snapshotTables[name]
+        const rows = Array.isArray(table?.rows) ? (table.rows as Record<string, unknown>[]) : []
+        const allowed = targetColumns.get(name) || new Set<string>()
+        const snapshotCols = Array.isArray(table?.columns) && table.columns.length ? table.columns : rows[0] ? Object.keys(rows[0]) : []
+        const cols = snapshotCols.filter((c) => allowed.has(c))
+        const droppedCols = snapshotCols.filter((c) => !allowed.has(c))
+        if (droppedCols.length) warnings.push(`${name}: 目标库缺少列 ${droppedCols.join(', ')}，已跳过这些列`)
+        if (!rows.length) continue
+        if (!cols.length) {
+          warnings.push(`${name}: 没有可写入的列，跳过 ${rows.length} 行`)
+          continue
+        }
+        const colSql = cols.map((c) => quoteIdent(c)).join(', ')
+        const CHUNK = 200
+        for (let start = 0; start < rows.length; start += CHUNK) {
+          const chunk = rows.slice(start, start + CHUNK)
+          const values: unknown[] = []
+          const tuples: string[] = []
+          for (const row of chunk) {
+            const placeholders = cols.map((c) => {
+              values.push(restoreValue(row[c]))
+              return `$${values.length}`
+            })
+            tuples.push(`(${placeholders.join(', ')})`)
+          }
+          await client.query(
+            `INSERT INTO public.${quoteIdent(name)} (${colSql}) VALUES ${tuples.join(', ')}`,
+            values
+          )
+          restoredRows += chunk.length
+        }
+      }
+
+      // 重置自增序列，避免恢复后新增记录的 id 冲突
+      const seqRes = await client.query(
+        `SELECT table_name, column_name FROM information_schema.columns
+          WHERE table_schema = 'public' AND (column_default LIKE 'nextval(%' OR is_identity = 'YES')`
+      )
+      const restoredSet = new Set(toRestore)
+      for (const row of seqRes.rows || []) {
+        const tableName = String(row.table_name)
+        const columnName = String(row.column_name)
+        if (!restoredSet.has(tableName)) continue
+        try {
+          const seqLookup = await client.query(`SELECT pg_get_serial_sequence($1, $2) AS seq`, [
+            `public.${tableName}`,
+            columnName,
+          ])
+          const seq = seqLookup.rows?.[0]?.seq
+          if (!seq) continue
+          const maxRes = await client.query(
+            `SELECT MAX(${quoteIdent(columnName)}) AS max FROM public.${quoteIdent(tableName)}`
+          )
+          const max = maxRes.rows?.[0]?.max
+          if (max === null || max === undefined) {
+            await client.query(`SELECT setval($1, 1, false)`, [seq])
+          } else {
+            await client.query(`SELECT setval($1, $2, true)`, [seq, max])
+          }
+        } catch (err) {
+          warnings.push(`${tableName}.${columnName}: 序列重置失败（${String((err as Error)?.message || err).slice(0, 120)}）`)
+        }
+      }
+
+      await client.query('COMMIT')
+      return {
+        backupId,
+        target: { id: cand.id, name: cand.name, host: cand.host, database: cand.database },
+        preRestoreBackupId,
+        restoredTables: toRestore,
+        skippedTables,
+        restoredRows,
+        warnings,
+        durationMs: Date.now() - started,
+      } satisfies DbRestoreResult
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {})
+      throw err
+    } finally {
+      client.release()
+    }
+  })
 }

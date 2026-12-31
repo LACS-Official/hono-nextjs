@@ -10,6 +10,7 @@ import FailoverConfigEditor, {
   type FailoverConfigView,
   type FailoverSavePayload,
 } from '@/components/FailoverConfigEditor'
+import BackupRestoreDialog from '@/components/BackupRestoreDialog'
 
 interface Candidate {
   id: string
@@ -56,7 +57,7 @@ interface Status {
 interface BackupRecord {
   id: string
   createdAt: string
-  trigger: 'manual' | 'daily' | 'cron'
+  trigger: 'manual' | 'daily' | 'cron' | 'pre-restore'
   status: 'success' | 'failed'
   tableCount?: number
   rowCount?: number
@@ -88,6 +89,7 @@ const TRIGGER_LABEL: Record<string, string> = {
   manual: '手动',
   daily: '每日自动',
   cron: '定时任务',
+  'pre-restore': '恢复前快照',
 }
 
 export default function DbFailoverPanel() {
@@ -104,6 +106,7 @@ export default function DbFailoverPanel() {
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [restoreTarget, setRestoreTarget] = useState<BackupRecord | null>(null)
 
   const load = useCallback(async (action: 'status' | 'probe' = 'status') => {
     setLoading(true)
@@ -478,6 +481,7 @@ export default function DbFailoverPanel() {
                   <th className="px-2 py-1">表/行</th>
                   <th className="px-2 py-1">大小</th>
                   <th className="px-2 py-1">存储位置</th>
+                  <th className="px-2 py-1">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -514,6 +518,27 @@ export default function DbFailoverPanel() {
                         <div className="text-[10px] text-amber-600">本地磁盘（非 Vercel 持久化，建议配置 SUPABASE_SERVICE_ROLE_KEY 使用云存储）</div>
                       )}
                     </td>
+                    <td className="px-2 py-1 whitespace-nowrap">
+                      {b.status === 'success' ? (
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={`/api/admin/db-backup?action=download&id=${encodeURIComponent(b.id)}`}
+                            className="text-blue-600 hover:underline"
+                          >
+                            下载
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => setRestoreTarget(b)}
+                            className="text-red-600 hover:underline"
+                          >
+                            恢复
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-gray-400">—</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -523,6 +548,26 @@ export default function DbFailoverPanel() {
           <div className="mt-2 rounded bg-gray-50 p-2 text-[11px] text-gray-500 dark:bg-white/5">
             暂无备份记录。点击「立即备份」即可生成第一份业务库快照；自动备份会随面板自动任务每日执行。
           </div>
+        )}
+
+        {restoreTarget && (
+          <BackupRestoreDialog
+            backup={restoreTarget}
+            targets={(config?.candidates || []).filter((c) => c.enabled && c.database).map((c) => ({
+              id: c.id,
+              name: c.name,
+              host: c.host,
+              database: c.database,
+            }))}
+            onClose={() => setRestoreTarget(null)}
+            onDone={(msg) => {
+              setRestoreTarget(null)
+              setBackupMessage(msg)
+              setBackupError('')
+              load('probe')
+              loadBackupHistory()
+            }}
+          />
         )}
       </div>
     </div>

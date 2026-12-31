@@ -125,6 +125,10 @@ export interface AppConfigState {
   webhookEventVipActivation: boolean
   webhookEventSystemError: boolean
 
+  // 告警邮件通道
+  alertEmailEnabled: boolean
+  alertEmailTo: string
+
   autoCleanupExpiredCodes: boolean
   logRetentionDays: string
 }
@@ -184,6 +188,9 @@ export const defaultAppConfig: AppConfigState = {
   webhookEventSuspiciousLogin: true,
   webhookEventVipActivation: true,
   webhookEventSystemError: true,
+
+  alertEmailEnabled: false,
+  alertEmailTo: '',
 
   autoCleanupExpiredCodes: true,
   logRetentionDays: '30',
@@ -402,6 +409,12 @@ function applySettingToConfig(next: AppConfigState, s: { key: string; value: str
         next.webhookEventVipActivation = evts.includes('vip_activation')
         next.webhookEventSystemError = evts.includes('system_error')
       }
+      break
+    case 'alert_email_enabled':
+      next.alertEmailEnabled = v === 'true'
+      break
+    case 'alert_email_to':
+      next.alertEmailTo = v || ''
       break
   }
 }

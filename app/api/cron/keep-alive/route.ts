@@ -17,11 +17,6 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase-client'
 import { verifyCronAuth } from '@/lib/cron-auth'
-import {
-  sendWebhookNotification,
-  WebhookPlatform,
-  getWebhookConfig,
-} from '@/lib/webhook-service'
 import { handleOptions } from '@/lib/cors'
 
 // OPTIONS 预检处理
@@ -102,28 +97,20 @@ async function probeSupabase(): Promise<ProbeResult[]> {
  */
 async function sendKeepAliveAlert(content: string, fields: Record<string, string | number>) {
   try {
-    const config = getWebhookConfig()
-    if (!config.enabled || !config.url) {
-      return { sent: false, reason: 'Webhook 未启用或未配置地址' }
-    }
-
-    const result = await sendWebhookNotification({
+    const { dispatchAlert } = await import('@/lib/alert-center')
+    const result = await dispatchAlert({
       event: 'system_error',
       title: '【面板自动任务告警】Supabase 项目连接异常',
       content,
       fields,
-      customConfig: {
-        enabled: config.enabled,
-        url: config.url,
-        secret: config.secret,
-        platform: config.platform as WebhookPlatform,
-        events: config.events,
-      },
+      force: true,
     })
+    if (!result.entries.length) return { sent: false, reason: '未配置告警通道' }
+    const okAny = result.entries.some((e) => e.success)
     return {
-      sent: result.success,
-      reason: result.success ? undefined : result.error,
-      durationMs: result.durationMs,
+      sent: okAny,
+      reason: okAny ? undefined : result.entries.map((e) => e.error).filter(Boolean).join(' ; '),
+      durationMs: result.entries[0]?.durationMs,
     }
   } catch (error: any) {
     return { sent: false, reason: error?.message || '告警发送异常' }
@@ -144,10 +131,14 @@ interface AutoTaskRunRecord {
   error?: string
 }
 
-/** 将最近一次执行结果写入 Supabase system_settings.panel_auto_task（失败不影响任务主流程） */
+const AUTO_TASK_HISTORY_KEY = 'panel_auto_task_history'
+const AUTO_TASK_HISTORY_MAX = 30
+
+/** 将最近一次执行结果写入 Supabase system_settings.panel_auto_task，并追加到历史 panel_auto_task_history（失败不影响任务主流程） */
 async function recordAutoTaskRun(record: AutoTaskRunRecord): Promise<void> {
   try {
-    const { upsertSystemSettingRow } = await import('@/lib/db-failover-config')
+    const { upsertSystemSettingRow, readSystemSettingRow } = await import('@/lib/db-failover-config')
+    const nowIso = new Date().toISOString()
     await upsertSystemSettingRow({
       id: 'panel_auto_task',
       category: 'system',
@@ -156,7 +147,32 @@ async function recordAutoTaskRun(record: AutoTaskRunRecord): Promise<void> {
       description: '面板自动任务最近一次执行记录（由自动任务写入，仅用于状态展示）',
       type: 'json',
       is_secret: false,
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
+      updated_by: 'panel-auto-task',
+    })
+
+    let history: Array<AutoTaskRunRecord & { id?: string }> = []
+    try {
+      const { row } = await readSystemSettingRow(AUTO_TASK_HISTORY_KEY)
+      let raw = (row as any)?.value
+      if (typeof raw === 'string' && raw.trim()) raw = JSON.parse(raw)
+      if (Array.isArray(raw)) history = raw
+    } catch {
+      history = []
+    }
+    const next = [{ ...record, id: `at_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` }, ...history].slice(
+      0,
+      AUTO_TASK_HISTORY_MAX
+    )
+    await upsertSystemSettingRow({
+      id: AUTO_TASK_HISTORY_KEY,
+      category: 'system',
+      key: AUTO_TASK_HISTORY_KEY,
+      value: JSON.stringify(next),
+      description: '面板自动任务执行历史（最近 30 次）',
+      type: 'json',
+      is_secret: false,
+      updated_at: nowIso,
       updated_by: 'panel-auto-task',
     })
   } catch (err: any) {

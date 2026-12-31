@@ -575,9 +575,9 @@ app.post('/user/activate', appUserAuth, async (c) => {
         .where(eq(appUsers.id, userId))
     })
 
-    // 异步触发 Webhook VIP 激活通知
-    import('@/lib/webhook-service').then(({ sendWebhookNotification }) => {
-      sendWebhookNotification({
+    // 异步触发 VIP 激活通知（Webhook + 告警邮件）
+    import('@/lib/alert-center').then(({ dispatchAlert }) => {
+      dispatchAlert({
         event: 'vip_activation',
         title: '用户 VIP 兑换成功通知',
         content: `用户 [${user.email}] 成功兑换激活码，VIP 有效期至 ${newVipExpireAt.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}。`,

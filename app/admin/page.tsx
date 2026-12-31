@@ -111,7 +111,7 @@ export default function AdminDashboard() {
     await Promise.all([fetchDashboardData(), health.refresh()])
   }
 
-  // 立即备份（来自系统脉搏卡片）
+  // 立即备份（来自运行状态卡片）
   const handleRunBackup = async () => {
     setBackupNotice(null)
     const result = await health.runBackup()
@@ -258,7 +258,7 @@ export default function AdminDashboard() {
     return `${minutes}分钟`
   }
 
-  // 系统脉搏派生数据
+  // 运行状态派生数据
   const lastBackup = health.data?.backup?.last || null
   const autoTask = health.data?.autoTask || null
   const webhook = health.data?.webhook || null
@@ -437,12 +437,12 @@ export default function AdminDashboard() {
         </Card>
       </div>
 
-      {/* 系统脉搏：运维状态总览 */}
+      {/* 运行状态：运维总览 */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-primary" />
-            <h3 className="text-base font-semibold">系统脉搏</h3>
+            <h3 className="text-base font-semibold">运行状态</h3>
             <span className="text-xs text-muted-foreground">
               {health.data?.generatedAt ? `更新于 ${new Date(health.data.generatedAt).toLocaleTimeString()}` : ''}
             </span>

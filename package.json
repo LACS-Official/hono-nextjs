@@ -19,7 +19,8 @@
     "migrate:unified:dry-run": "node scripts/migrate-to-unified-database.js --dry-run",
     "analyze:consolidation": "node scripts/database-consolidation-plan.js",
     "deploy:check": "node scripts/deploy-check.js",
-    "deploy:build": "npm run deploy:check && npm run build"
+    "lint:copy": "node scripts/check-ui-copy.mjs",
+    "deploy:build": "npm run deploy:check && npm run lint:copy && npm run build"
   },
   "dependencies": {
     "@hono/node-server": "^1.17.1",

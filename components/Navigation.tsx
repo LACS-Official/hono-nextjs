@@ -14,6 +14,7 @@ import {
   Menu,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Heart,
   Globe,
   BarChart,
@@ -24,8 +25,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { ThemeToggle } from '@/components/ThemeToggle'
-import { useTheme } from '@/contexts/ThemeContext'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -39,7 +39,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import debounce from 'lodash/debounce'
 import { AccountDialog } from '@/components/AccountDialog'
 
 interface NavigationProps {
@@ -49,6 +48,188 @@ interface NavigationProps {
   isMobile: boolean
 }
 
+interface NavItem {
+  href: string
+  icon: typeof Home
+  label: string
+}
+
+interface NavGroup {
+  id: string
+  title: string
+  items: NavItem[]
+}
+
+// 分组导航配置：概览 / 内容 / 运营 / 系统 / 帮助
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: 'overview',
+    title: '概览',
+    items: [{ href: '/admin', icon: Home, label: '仪表板' }],
+  },
+  {
+    id: 'content',
+    title: '内容',
+    items: [
+      { href: '/admin/software', icon: AppWindow, label: '软件管理' },
+      { href: '/admin/websites', icon: Globe, label: '网站管理' },
+      { href: '/admin/announcements', icon: Bell, label: '公告中心' },
+      { href: '/admin/activation-codes', icon: Key, label: '激活码管理' },
+      { href: '/admin/info-management', icon: Info, label: '前台内容 · 关于页' },
+    ],
+  },
+  {
+    id: 'ops',
+    title: '运营',
+    items: [
+      { href: '/admin/user-behavior', icon: BarChart, label: '用户行为统计' },
+      { href: '/admin/login-logs', icon: FileText, label: '登录日志' },
+      { href: '/admin/audit-logs', icon: History, label: '审计日志' },
+      { href: '/admin/donors', icon: Heart, label: '捐赠人员管理' },
+    ],
+  },
+  {
+    id: 'system',
+    title: '系统',
+    items: [{ href: '/admin/system-settings', icon: Settings, label: '系统设置' }],
+  },
+  {
+    id: 'help',
+    title: '帮助',
+    items: [
+      { href: '/admin/api-docs', icon: BookOpen, label: 'API 文档' },
+      { href: '/admin/about', icon: BadgeInfo, label: '关于系统' },
+    ],
+  },
+]
+
+const COLLAPSED_GROUPS_STORAGE_KEY = 'admin_nav_collapsed_groups'
+
+// 判断链接是否处于激活状态
+function isLinkActive(pathname: string, href: string) {
+  if (href === '/admin' && pathname === '/admin') return true
+  if (href !== '/admin' && (pathname === href || pathname.startsWith(`${href}/`))) return true
+  return false
+}
+
+interface NavListProps {
+  collapsed: boolean
+  isMobile: boolean
+  pathname: string
+  onNavigate?: () => void
+}
+
+/**
+ * 桌面侧边栏与移动端抽屉共用的导航列表。
+ * - 展开态：分组标题 + 可折叠菜单项（折叠状态写入 localStorage，当前所在分组始终展开）
+ * - 图标态（桌面折叠）：仅显示图标，分组之间以分隔线隔开
+ */
+function NavList({ collapsed, isMobile, pathname, onNavigate }: NavListProps) {
+  const [closedGroups, setClosedGroups] = useState<string[]>([])
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(COLLAPSED_GROUPS_STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (Array.isArray(parsed)) {
+          setClosedGroups(parsed.filter((v): v is string => typeof v === 'string'))
+        }
+      }
+    } catch {
+      /* 忽略存储读取异常 */
+    }
+  }, [])
+
+  const toggleGroup = useCallback((id: string) => {
+    setClosedGroups((prev) => {
+      const next = prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]
+      try {
+        localStorage.setItem(COLLAPSED_GROUPS_STORAGE_KEY, JSON.stringify(next))
+      } catch {
+        /* 忽略存储写入异常 */
+      }
+      return next
+    })
+  }, [])
+
+  const activeGroupId = NAV_GROUPS.find((g) => g.items.some((i) => isLinkActive(pathname, i.href)))?.id
+
+  const linkClass = (active: boolean) =>
+    cn(
+      'flex items-center gap-3 rounded-md transition-colors text-sm font-medium',
+      active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+      collapsed ? 'justify-center px-2 py-2' : isMobile ? 'px-3 py-3' : 'px-3 py-2'
+    )
+
+  // 图标态：平铺图标 + 分组分隔线
+  if (collapsed && !isMobile) {
+    return (
+      <nav className="space-y-1 px-2">
+        {NAV_GROUPS.map((group, index) => (
+          <div key={group.id} className={cn(index > 0 && 'pt-2 mt-2 border-t border-border/60')}>
+            {group.items.map((item) => {
+              const active = isLinkActive(pathname, item.href)
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={`${group.title} · ${item.label}`}
+                  className={cn(linkClass(active), 'mt-1')}
+                >
+                  <item.icon className={cn('h-5 w-5 flex-shrink-0', active && 'text-primary')} />
+                </Link>
+              )
+            })}
+          </div>
+        ))}
+      </nav>
+    )
+  }
+
+  return (
+    <nav className="px-2 space-y-3">
+      {NAV_GROUPS.map((group) => {
+        const groupActive = activeGroupId === group.id
+        const isClosed = closedGroups.includes(group.id) && !groupActive
+        return (
+          <div key={group.id}>
+            <button
+              type="button"
+              onClick={() => toggleGroup(group.id)}
+              aria-expanded={!isClosed}
+              className="flex w-full items-center justify-between px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 hover:text-foreground transition-colors"
+            >
+              <span>{group.title}</span>
+              <ChevronDown
+                className={cn('h-3.5 w-3.5 transition-transform', isClosed && '-rotate-90')}
+              />
+            </button>
+            {!isClosed && (
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const active = isLinkActive(pathname, item.href)
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={onNavigate}
+                      className={linkClass(active)}
+                    >
+                      <item.icon className={cn('h-5 w-5 flex-shrink-0', active && 'text-primary')} />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </nav>
+  )
+}
+
 export default function Navigation({ className, collapsed, setCollapsed, isMobile }: NavigationProps) {
   const router = useRouter()
   const pathname = usePathname()
@@ -56,87 +237,9 @@ export default function Navigation({ className, collapsed, setCollapsed, isMobil
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
 
-  // Handlers and effects for resize are now managed by parent or purely props based
-  
   const handleLogout = async () => {
     await logout()
   }
-
-  // Check if link is active
-  const isLinkActive = (href: string) => {
-    if (href === '/admin' && pathname === '/admin') return true
-    if (href !== '/admin' && pathname.startsWith(href)) return true
-    return false
-  }
-
-  // Menu items configuration
-  const menuItems = [
-    {
-      href: '/admin',
-      icon: Home,
-      label: '仪表板',
-    },
-    {
-      href: '/admin/software',
-      icon: AppWindow,
-      label: '软件管理',
-    },
-    {
-      href: '/admin/websites',
-      icon: Globe,
-      label: '网站管理',
-    },
-    {
-      href: '/admin/announcements',
-      icon: Bell,
-      label: '公告中心',
-    },
-    {
-      href: '/admin/activation-codes',
-      icon: Key,
-      label: '激活码管理',
-    },
-    {
-      href: '/admin/user-behavior',
-      icon: BarChart,
-      label: '用户行为统计',
-    },
-    {
-      href: '/admin/login-logs',
-      icon: FileText,
-      label: '登录日志',
-    },
-    {
-      href: '/admin/audit-logs',
-      icon: History,
-      label: '审计日志',
-    },
-    {
-      href: '/admin/donors',
-      icon: Heart,
-      label: '捐赠人员管理',
-    },
-    {
-      href: '/admin/info-management',
-      icon: Info,
-      label: '关于我们管理',
-    },
-    {
-      href: '/admin/system-settings',
-      icon: Settings,
-      label: '系统设置',
-    },
-    {
-      href: '/admin/api-docs',
-      icon: BookOpen,
-      label: 'API 文档',
-    },
-    {
-      href: '/admin/about',
-      icon: BadgeInfo,
-      label: '关于',
-    },
-  ]
 
   // Sidebar component for reuse
   const SidebarContent = () => (
@@ -153,7 +256,7 @@ export default function Navigation({ className, collapsed, setCollapsed, isMobil
                 领创全栈管理平台
               </span>
               <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
-                v1.5.0
+                v1.5.1
               </span>
             </div>
           ) : (
@@ -179,29 +282,7 @@ export default function Navigation({ className, collapsed, setCollapsed, isMobil
 
       {/* Navigation Links */}
       <ScrollArea className="flex-1 py-4">
-        <nav className="space-y-1 px-2">
-          {menuItems.map((item) => {
-            const isActive = isLinkActive(item.href)
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => isMobile && setMobileMenuOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium",
-                  isActive 
-                    ? "bg-primary/10 text-primary" 
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  collapsed && "justify-center px-2"
-                )}
-                title={collapsed ? item.label : undefined}
-              >
-                <item.icon className={cn("h-5 w-5 flex-shrink-0", isActive && "text-primary")} />
-                {!collapsed && <span>{item.label}</span>}
-              </Link>
-            )
-          })}
-        </nav>
+        <NavList collapsed={collapsed} isMobile={isMobile} pathname={pathname} />
       </ScrollArea>
 
       {/* User Footer */}
@@ -296,27 +377,12 @@ export default function Navigation({ className, collapsed, setCollapsed, isMobil
                      <span className="text-xl font-bold text-foreground">LACS Admin</span>
                  </div>
                  <ScrollArea className="flex-1 py-4">
-                    <nav className="space-y-1 px-4">
-                      {menuItems.map((item) => {
-                         const isActive = isLinkActive(item.href)
-                         return (
-                           <Link
-                             key={item.href}
-                             href={item.href}
-                             onClick={() => setMobileMenuOpen(false)}
-                             className={cn(
-                               "flex items-center gap-3 px-3 py-3 rounded-md transition-colors text-sm font-medium",
-                               isActive 
-                                 ? "bg-primary/10 text-primary" 
-                                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                             )}
-                           >
-                             <item.icon className={cn("h-5 w-5", isActive && "text-primary")} />
-                             <span>{item.label}</span>
-                           </Link>
-                         )
-                      })}
-                    </nav>
+                    <NavList
+                      collapsed={false}
+                      isMobile
+                      pathname={pathname}
+                      onNavigate={() => setMobileMenuOpen(false)}
+                    />
                  </ScrollArea>
                  <div className="p-4 border-t bg-background">
                     <button

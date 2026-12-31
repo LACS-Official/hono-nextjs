@@ -28,6 +28,7 @@ import SecurityTab from './_components/security-tab'
 import NotificationsTab from './_components/notifications-tab'
 import IntegrationsTab from './_components/integrations-tab'
 import DataTab from './_components/data-tab'
+import { PageHeader } from '@/components/PageHeader'
 
 const TABS = [
   { value: 'appearance', label: '外观偏好', icon: Monitor },
@@ -89,15 +90,12 @@ function SystemSettingsInner() {
       </Breadcrumb>
 
       {/* 标题栏 */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">系统设置</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            按分类管理界面偏好、访问安全、通知推送、服务集成与数据维护；开关类即时生效，表单类点击保存后生效
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="系统设置"
+        description="按分类管理界面偏好、访问安全、通知推送、服务集成与数据维护；开关类即时生效，表单类点击保存后生效"
+        className="border-b border-border/60 pb-5"
+        actions={
+          <>
           {dirtyCount > 0 ? (
             <>
               <div className="flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:border-amber-700/60 dark:text-amber-300">
@@ -130,8 +128,9 @@ function SystemSettingsInner() {
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             刷新
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* 分类页签 */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">

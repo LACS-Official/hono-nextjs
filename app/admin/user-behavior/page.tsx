@@ -567,7 +567,7 @@ export default function UserBehaviorPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <h2 className="text-3xl font-bold tracking-tight">用户行为统计与留存分析</h2>
+            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">用户行为统计与留存分析</h1>
             <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
               <Sparkles className="h-3 w-3 mr-1 text-blue-500" />
               零破坏升级

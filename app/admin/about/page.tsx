@@ -29,8 +29,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { changelogData } from '@/lib/changelog-data'
+import { PageHeader } from '@/components/PageHeader'
 
-const APP_VERSION = `v${process.env.NEXT_PUBLIC_APP_VERSION || '1.5.0'}`
+const APP_VERSION = `v${process.env.NEXT_PUBLIC_APP_VERSION || '1.5.1'}`
 
 const STACK_ITEMS = [
   { label: '核心框架', value: 'Next.js 14 App Router + Hono', icon: Server },
@@ -86,28 +87,25 @@ export default function AdminAboutPage() {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-black/[0.05] dark:border-white/[0.08] pb-5">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-2">
-            <BookOpen className="h-6 w-6 text-[#0071e3]" />
-            关于系统
-          </h2>
-          <p className="text-xs text-[#6e6e73] dark:text-[#a1a1a6] mt-1">
-            查看当前系统版本、运行环境与完整版本更新日志（仅后台可见）
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="rounded-full font-mono text-xs">
-            当前版本 {latest?.version || APP_VERSION}
-          </Badge>
-          {latest?.date && (
-            <Badge variant="outline" className="rounded-full text-xs">
-              <Calendar className="mr-1 h-3 w-3" />
-              {latest.date}
+      <PageHeader
+        title="关于系统"
+        description="查看当前系统版本、运行环境与完整版本更新日志（仅后台可见）"
+        icon={BookOpen}
+        className="border-b border-border/60 pb-5"
+        actions={
+          <>
+            <Badge variant="secondary" className="rounded-full font-mono text-xs">
+              当前版本 {latest?.version || APP_VERSION}
             </Badge>
-          )}
-        </div>
-      </div>
+            {latest?.date && (
+              <Badge variant="outline" className="rounded-full text-xs">
+                <Calendar className="mr-1 h-3 w-3" />
+                {latest.date}
+              </Badge>
+            )}
+          </>
+        }
+      />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as 'changelog' | 'system')} className="space-y-5">
         <TabsList className="bg-black/[0.03] dark:bg-white/[0.05] p-1 rounded-2xl flex flex-wrap h-auto gap-1 border border-black/[0.03] dark:border-white/[0.05]">

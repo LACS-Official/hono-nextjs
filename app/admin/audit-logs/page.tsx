@@ -26,6 +26,7 @@ import {
   CATEGORY_LABELS,
   type AuditLog,
 } from '@/app/admin/system-settings/_components/settings-context'
+import { PageHeader } from '@/components/PageHeader'
 
 export default function AuditLogsPage() {
   const [logs, setLogs] = useState<AuditLog[]>([])
@@ -73,24 +74,23 @@ export default function AuditLogsPage() {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <div className="flex flex-col justify-between gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">系统设置审计日志</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            记录各项系统设置的历史新增、修改与删除，保留最近 30 天并随面板自动任务清理
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={load}
-          disabled={loading}
-          className="h-8 rounded-xl px-3 text-xs"
-        >
-          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          刷新
-        </Button>
-      </div>
+      <PageHeader
+        title="系统设置审计日志"
+        description="记录各项系统设置的历史新增、修改与删除，保留最近 30 天并随面板自动任务清理"
+        className="border-b border-border/60 pb-5"
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={load}
+            disabled={loading}
+            className="h-8 rounded-xl px-3 text-xs"
+          >
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            刷新
+          </Button>
+        }
+      />
 
       <Card className="overflow-hidden rounded-2xl border-border/70 bg-card shadow-sm">
         <CardHeader className="border-b border-border/60 pb-4">

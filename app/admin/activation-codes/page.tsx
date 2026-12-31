@@ -79,6 +79,7 @@ import {
   getDaysUntilExpiration,
   type ActivationCodeApiError
 } from '@/utils/activation-codes-api'
+import { PageHeader } from '@/components/PageHeader'
 
 export default function ActivationCodesPage() {
   const router = useRouter()
@@ -303,14 +304,11 @@ export default function ActivationCodesPage() {
   return (
     <div className="space-y-6">
       {/* 页面头部 */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">激活码管理</h2>
-          <p className="text-muted-foreground mt-1">
-            管理系统激活码，包括生成、查看、删除和统计功能
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader
+        title="激活码管理"
+        description="管理系统激活码，包括生成、查看、删除和统计功能"
+        actions={
+          <>
             {selectedIds.length > 0 && (
                 <>
                     <Badge variant="secondary">已选 {selectedIds.length} 条</Badge>
@@ -336,8 +334,9 @@ export default function ActivationCodesPage() {
                 <Plus className="mr-2 h-4 w-4" />
                 新增
             </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* 统计卡片 */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">

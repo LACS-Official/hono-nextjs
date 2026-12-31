@@ -130,6 +130,40 @@ async function sendKeepAliveAlert(content: string, fields: Record<string, string
   }
 }
 
+interface AutoTaskRunRecord {
+  at: string
+  durationMs: number
+  success: boolean
+  probesOk?: number
+  probesTotal?: number
+  failoverActiveName?: string | null
+  failoverSwitched?: boolean
+  backupRan?: boolean
+  backupStatus?: string
+  auditDeleted?: number
+  error?: string
+}
+
+/** 将最近一次执行结果写入 Supabase system_settings.panel_auto_task（失败不影响任务主流程） */
+async function recordAutoTaskRun(record: AutoTaskRunRecord): Promise<void> {
+  try {
+    const { upsertSystemSettingRow } = await import('@/lib/db-failover-config')
+    await upsertSystemSettingRow({
+      id: 'panel_auto_task',
+      category: 'system',
+      key: 'panel_auto_task',
+      value: JSON.stringify(record),
+      description: '面板自动任务最近一次执行记录（由自动任务写入，仅用于状态展示）',
+      type: 'json',
+      is_secret: false,
+      updated_at: new Date().toISOString(),
+      updated_by: 'panel-auto-task',
+    })
+  } catch (err: any) {
+    console.warn('[CRON_KEEP_ALIVE] 写入执行记录失败:', err?.message || err)
+  }
+}
+
 export async function GET(request: NextRequest) {
   const startedAt = Date.now()
 
@@ -195,6 +229,15 @@ export async function GET(request: NextRequest) {
         }
       )
       console.error('[CRON_KEEP_ALIVE] 面板自动任务探针失败:', JSON.stringify(probes))
+      await recordAutoTaskRun({
+        at: timestamp,
+        durationMs: Date.now() - startedAt,
+        success: false,
+        probesOk: 0,
+        probesTotal: probes.length,
+        failoverActiveName: failover?.activeName || null,
+        error: '面板自动任务探针失败：所有数据库查询均不可达',
+      })
       return NextResponse.json(
         {
           success: false,
@@ -260,6 +303,20 @@ export async function GET(request: NextRequest) {
     } catch (acErr: any) {
       auditCleanup = { ok: false, deleted: 0, error: acErr?.message || '审计日志清理异常' }
     }
+
+    // 记录本次执行结果到 system_settings.panel_auto_task，供仪表板「系统脉搏」读取
+    await recordAutoTaskRun({
+      at: timestamp,
+      durationMs: Date.now() - startedAt,
+      success: true,
+      probesOk: probes.filter((p) => p.reachable).length,
+      probesTotal: probes.length,
+      failoverActiveName: failover?.activeName || null,
+      failoverSwitched: Boolean(failover?.lastSwitchAt && failover?.switchCount > 0),
+      backupRan: Boolean(backup?.ran),
+      backupStatus: backup?.record?.status || backup?.reason || (backupParam === '0' ? 'skipped' : 'not-run'),
+      auditDeleted: Number(auditCleanup?.deleted || 0),
+    })
 
     const host = request.headers.get('host') || 'admin.lacs.cc'
     const protocol = request.headers.get('x-forwarded-proto') || 'https'

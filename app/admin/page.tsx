@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   AppWindow,
-  Bell,
   Key,
   User,
   RefreshCw,
@@ -16,7 +15,12 @@ import {
   Database,
   Activity,
   TrendingUp,
-  Heart
+  HardDrive,
+  Timer,
+  Webhook,
+  ArrowRight,
+  Loader2,
+  Send
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -27,6 +31,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Separator } from "@/components/ui/separator"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { createClient } from '@/utils/supabase/client'
+import Link from 'next/link'
+import {
+  usePanelHealth,
+  formatBytes,
+  formatRelativeTime,
+} from '@/hooks/usePanelHealth'
 
 // 统计数据接口
 interface DashboardStats {
@@ -93,6 +103,20 @@ export default function AdminDashboard() {
   const [activities, setActivities] = useState<ActivitiesData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const health = usePanelHealth()
+  const [backupNotice, setBackupNotice] = useState<{ ok: boolean; message: string } | null>(null)
+
+  // 刷新全部数据（统计 + 系统脉搏）
+  const refreshAll = async () => {
+    await Promise.all([fetchDashboardData(), health.refresh()])
+  }
+
+  // 立即备份（来自系统脉搏卡片）
+  const handleRunBackup = async () => {
+    setBackupNotice(null)
+    const result = await health.runBackup()
+    setBackupNotice(result)
+  }
 
   // 获取仪表板数据
   const fetchDashboardData = async () => {
@@ -234,6 +258,11 @@ export default function AdminDashboard() {
     return `${minutes}分钟`
   }
 
+  // 系统脉搏派生数据
+  const lastBackup = health.data?.backup?.last || null
+  const autoTask = health.data?.autoTask || null
+  const webhook = health.data?.webhook || null
+
   // 如果正在加载，显示加载状态
   if (loading) {
     return (
@@ -281,13 +310,13 @@ export default function AdminDashboard() {
       {/* 页面头部 */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">API管理仪表板</h2>
+          <h2 className="text-2xl md:text-3xl font-bold tracking-tight">仪表板</h2>
           <p className="text-muted-foreground mt-1">
-            实时监控您的API系统状态和使用情况
+            业务数据、软件运营与系统运行状态总览
           </p>
         </div>
         <div className="flex items-center space-x-2">
-          <Button variant="outline" onClick={fetchDashboardData} disabled={loading}>
+          <Button variant="outline" onClick={refreshAll} disabled={loading}>
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             刷新
           </Button>
@@ -408,13 +437,220 @@ export default function AdminDashboard() {
         </Card>
       </div>
 
+      {/* 系统脉搏：运维状态总览 */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-primary" />
+            <h3 className="text-base font-semibold">系统脉搏</h3>
+            <span className="text-xs text-muted-foreground">
+              {health.data?.generatedAt ? `更新于 ${new Date(health.data.generatedAt).toLocaleTimeString()}` : ''}
+            </span>
+          </div>
+          <Link
+            href="/admin/system-settings?tab=integrations"
+            className="text-xs text-muted-foreground hover:text-primary inline-flex items-center gap-1"
+          >
+            运维设置 <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
+
+        {health.error && (
+          <Alert variant="destructive" className="py-2">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="text-xs">运行状态获取失败：{health.error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {/* 业务数据库 */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Database className="h-4 w-4 text-primary" />
+                业务数据库
+              </CardTitle>
+              {health.loading && !health.data ? (
+                <Skeleton className="h-5 w-12 rounded-full" />
+              ) : health.data?.failover?.error || health.data?.failover?.timeout ? (
+                <Badge variant="destructive" className="text-[10px] h-5">状态未知</Badge>
+              ) : health.data?.failover?.isPrimaryActive ? (
+                <Badge variant="secondary" className="text-[10px] h-5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">主库运行</Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px] h-5 bg-amber-500/10 text-amber-600 dark:text-amber-400">备库接管</Badge>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {health.loading && !health.data ? (
+                <Skeleton className="h-12 w-full" />
+              ) : (
+                <>
+                  <div className="text-lg font-semibold truncate">
+                    {health.data?.failover?.activeName || '—'}
+                  </div>
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    <div>
+                      健康候选 {health.data?.failover?.healthyCount ?? 0}/{health.data?.failover?.enabledCount ?? 0} · 自动切换 {health.data?.failover?.switchCount ?? 0} 次
+                    </div>
+                    <div>
+                      {health.data?.failover?.isPrimaryActive
+                        ? '主库正常，无需切换'
+                        : health.data?.failover?.hasStandby
+                          ? '当前由备库提供服务'
+                          : '仅 1 个启用候选，故障时只能告警'}
+                    </div>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* 最近备份 */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <HardDrive className="h-4 w-4 text-primary" />
+                最近备份
+              </CardTitle>
+              {health.loading && !health.data ? (
+                <Skeleton className="h-5 w-12 rounded-full" />
+              ) : lastBackup ? (
+                <Badge
+                  variant="secondary"
+                  className={`text-[10px] h-5 ${lastBackup.status === 'success' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-red-500/10 text-red-600 dark:text-red-400'}`}
+                >
+                  {lastBackup.status === 'success' ? '成功' : '失败'}
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px] h-5">暂无</Badge>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {lastBackup ? (
+                <>
+                  <div className="text-sm font-medium">
+                    {formatRelativeTime(lastBackup.createdAt)}
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      {new Date(lastBackup.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    <div>
+                      {lastBackup.status === 'success'
+                        ? `${lastBackup.tableCount ?? 0} 张表 · ${lastBackup.rowCount ?? 0} 行 · ${formatBytes(lastBackup.sizeBytes)}`
+                        : lastBackup.error || '备份失败'}
+                    </div>
+                    <div className="truncate" title={lastBackup.location || ''}>
+                      位置：{lastBackup.storage === 'supabase-storage' ? 'Supabase Storage' : lastBackup.storage === 'backup-db' ? '独立备库' : '本地磁盘'}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="text-xs text-muted-foreground py-2">
+                  {health.loading ? '加载中…' : '暂无备份记录，可点击下方按钮立即备份'}
+                </div>
+              )}
+              <div className="flex items-center gap-2 pt-1">
+                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleRunBackup} disabled={health.backingUp}>
+                  {health.backingUp ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+                  立即备份
+                </Button>
+                {backupNotice && (
+                  <span className={`text-[11px] ${backupNotice.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
+                    {backupNotice.message}
+                  </span>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 面板自动任务 */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Timer className="h-4 w-4 text-primary" />
+                面板自动任务
+              </CardTitle>
+              {health.loading && !health.data ? (
+                <Skeleton className="h-5 w-12 rounded-full" />
+              ) : autoTask ? (
+                <Badge
+                  variant="secondary"
+                  className={`text-[10px] h-5 ${autoTask.success ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-red-500/10 text-red-600 dark:text-red-400'}`}
+                >
+                  {autoTask.success ? '正常' : '异常'}
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px] h-5">未运行</Badge>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {autoTask ? (
+                <>
+                  <div className="text-sm font-medium">
+                    {formatRelativeTime(autoTask.at)}
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      {new Date(autoTask.at).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    <div>
+                      耗时 {autoTask.durationMs ?? 0}ms · 探针 {autoTask.probesOk ?? 0}/{autoTask.probesTotal ?? 0} 正常
+                    </div>
+                    <div>
+                      自动备份 {autoTask.backupRan ? '已执行' : '未触发'} · 清理审计日志 {autoTask.auditDeleted ?? 0} 条
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="text-xs text-muted-foreground py-2">
+                  {health.loading ? '加载中…' : '尚无可展示的执行记录，外部定时任务调用 /api/cron/keep-alive 后会显示在这里'}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* 告警通道 */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Webhook className="h-4 w-4 text-primary" />
+                告警通道
+              </CardTitle>
+              {health.loading && !health.data ? (
+                <Skeleton className="h-5 w-12 rounded-full" />
+              ) : webhook?.enabled && webhook?.configured ? (
+                <Badge variant="secondary" className="text-[10px] h-5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">已启用</Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px] h-5 bg-amber-500/10 text-amber-600 dark:text-amber-400">未启用</Badge>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <div className="text-lg font-semibold">
+                {webhook?.enabled && webhook?.configured ? webhook.platform : '未配置 Webhook'}
+              </div>
+              <div className="text-xs text-muted-foreground space-y-1">
+                <div>数据库切换、全库不可用都会推送告警</div>
+                <div>审计日志保留 {health.data?.audit?.retentionDays ?? 30} 天，自动清理</div>
+              </div>
+              <Link
+                href="/admin/system-settings?tab=notifications"
+                className="text-xs text-primary hover:underline inline-flex items-center gap-1"
+              >
+                配置通知 <ArrowRight className="h-3 w-3" />
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
         {/* 快速操作 & 热门软件 */}
         <Card className="col-span-4">
-          <CardHeader>
+          <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                    <Plus className="h-5 w-5" />
+                <CardTitle className="flex items-center gap-2 text-base">
+                    <Plus className="h-4 w-4" />
                     快速操作
                 </CardTitle>
                 <Button variant="link" className="text-xs h-auto p-0" onClick={() => router.push('/admin/software')}>
@@ -422,27 +658,27 @@ export default function AdminDashboard() {
                 </Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-6">
-             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Button className="w-full justify-start" onClick={() => handleQuickAction('create-software')}>
-                    <AppWindow className="mr-2 h-4 w-4" />
-                    新增软件
+          <CardContent className="space-y-5">
+             <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" onClick={() => handleQuickAction('create-software')}>
+                    <AppWindow className="mr-1.5 h-4 w-4" />
+                    新建软件
                 </Button>
-                 <Button variant="secondary" className="w-full justify-start" onClick={() => handleQuickAction('create-activation-code')}>
-                    <Key className="mr-2 h-4 w-4" />
+                <Button size="sm" variant="secondary" onClick={() => handleQuickAction('create-activation-code')}>
+                    <Key className="mr-1.5 h-4 w-4" />
                     生成激活码
                 </Button>
-                 <Button variant="outline" className="w-full justify-start" onClick={() => handleQuickAction('manage-software')}>
-                    <AppWindow className="mr-2 h-4 w-4" />
-                    管理软件
+                <Button size="sm" variant="outline" onClick={() => handleQuickAction('manage-announcements')}>
+                    <Send className="mr-1.5 h-4 w-4" />
+                    发公告
                 </Button>
-                 <Button variant="outline" className="w-full justify-start" onClick={() => handleQuickAction('manage-announcements')}>
-                    <Bell className="mr-2 h-4 w-4" />
-                    管理公告
+                <Button size="sm" variant="outline" onClick={handleRunBackup} disabled={health.backingUp}>
+                    {health.backingUp ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <HardDrive className="mr-1.5 h-4 w-4" />}
+                    立即备份
                 </Button>
-                <Button variant="outline" className="w-full justify-start" onClick={() => handleQuickAction('manage-donors')}>
-                    <Heart className="mr-2 h-4 w-4" />
-                    捐赠人员管理
+                <Button size="sm" variant="ghost" onClick={refreshAll} disabled={loading}>
+                    <RefreshCw className={`mr-1.5 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                    刷新
                 </Button>
              </div>
 

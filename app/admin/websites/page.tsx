@@ -86,6 +86,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useToast } from "@/hooks/use-toast"
+import { PageHeader } from '@/components/PageHeader'
 
 interface Website {
   id: number
@@ -296,31 +297,27 @@ export default function WebsitesPage() {
       </Breadcrumb>
 
       {/* 页面头部 */}
-      <div className="flex items-center justify-between">
-        <div className="space-y-1">
-          <h2 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-            <Globe className="h-8 w-8" />
-            网站管理
-          </h2>
-          <p className="text-muted-foreground">
-            管理所有网站及其相关内容
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => fetchWebsites()} disabled={loading}>
-            <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            刷新
-          </Button>
-          <Button onClick={() => {
-            setEditingWebsite(null)
-            form.reset()
-            setModalVisible(true)
-          }}>
-            <Plus className="mr-2 h-4 w-4" />
-            添加网站
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="网站管理"
+        description="管理所有网站及其相关内容"
+        icon={Globe}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => fetchWebsites()} disabled={loading}>
+              <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              刷新
+            </Button>
+            <Button onClick={() => {
+              setEditingWebsite(null)
+              form.reset()
+              setModalVisible(true)
+            }}>
+              <Plus className="mr-2 h-4 w-4" />
+              添加网站
+            </Button>
+          </>
+        }
+      />
 
       {/* 网站列表 */}
       <Card>

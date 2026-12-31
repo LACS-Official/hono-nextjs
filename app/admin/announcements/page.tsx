@@ -44,6 +44,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { useToast } from "@/hooks/use-toast"
+import { PageHeader } from '@/components/PageHeader'
 
 interface WebsiteItem {
   id: number
@@ -133,24 +134,17 @@ export default function AnnouncementsCenterPage() {
       </Breadcrumb>
 
       {/* 头部标题 */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl md:text-3xl font-bold tracking-tight flex items-center gap-2.5">
-            <Bell className="h-7 w-7 text-blue-600" />
-            统一公告管理中心
-          </h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            集中管理旗下所有网站站点公告与软件客户端系统公告，支持置顶、多类型展示与精准分发。
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
+      <PageHeader
+        title="统一公告管理中心"
+        description="集中管理旗下所有网站站点公告与软件客户端系统公告，支持置顶、多类型展示与精准分发。"
+        icon={Bell}
+        actions={
           <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             刷新数据
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {/* 核心统计卡片 */}
       <div className="grid gap-4 md:grid-cols-2">

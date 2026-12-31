@@ -84,6 +84,7 @@ import { SoftwareManagementSkeleton } from '@/components/SkeletonScreen'
 import ErrorBoundaryWrapper from '@/components/ErrorBoundaryWrapper'
 import type { Software } from '@/utils/software-api'
 import { exportToCsv } from '@/utils/export-csv'
+import { PageHeader } from '@/components/PageHeader'
 
 interface SoftwareStats {
   total: number
@@ -430,31 +431,29 @@ export default function SoftwareManagement() {
           </Breadcrumb>
 
           {/* 页面标题 */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-3xl font-bold tracking-tight">软件管理</h2>
-              <p className="text-muted-foreground mt-1">
-                管理系统中的所有软件信息，包括版本控制和下载链接管理
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                onClick={handleSyncAllGithub}
-                disabled={syncingAllGithub}
-                className="rounded-lg text-xs h-9 px-3"
-              >
-                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncingAllGithub ? 'animate-spin' : ''}`} />
-                {syncingAllGithub ? '正在全量同步...' : '一键同步 GitHub'}
-              </Button>
-              <Link href="/admin/software/new">
-                <Button className="rounded-lg text-xs h-9 px-3">
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
-                  新增软件
+          <PageHeader
+            title="软件管理"
+            description="管理系统中的所有软件信息，包括版本控制和下载链接管理"
+            actions={
+              <>
+                <Button
+                  variant="outline"
+                  onClick={handleSyncAllGithub}
+                  disabled={syncingAllGithub}
+                  className="rounded-lg text-xs h-9 px-3"
+                >
+                  <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncingAllGithub ? 'animate-spin' : ''}`} />
+                  {syncingAllGithub ? '正在全量同步...' : '一键同步 GitHub'}
                 </Button>
-              </Link>
-            </div>
-          </div>
+                <Link href="/admin/software/new">
+                  <Button className="rounded-lg text-xs h-9 px-3">
+                    <Plus className="mr-1.5 h-3.5 w-3.5" />
+                    新增软件
+                  </Button>
+                </Link>
+              </>
+            }
+          />
 
           {/* 统计卡片 */}
           {loading && !stats ? (

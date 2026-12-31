@@ -63,6 +63,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { useToast } from "@/hooks/use-toast"
+import { PageHeader } from '@/components/PageHeader'
 
 interface DeviceInfo {
   device: {
@@ -291,12 +292,10 @@ const LoginLogsPage: React.FC = () => {
       </Breadcrumb>
 
       {/* 页面标题 */}
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">登录日志管理</h1>
-        <p className="text-muted-foreground mt-2">
-          查看和管理用户登录日志,监控账户安全
-        </p>
-      </div>
+      <PageHeader
+        title="登录日志管理"
+        description="查看和管理用户登录日志，监控账户安全"
+      />
 
       {/* 筛选栏 */}
       <Card>

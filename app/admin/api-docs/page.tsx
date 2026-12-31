@@ -23,6 +23,7 @@ import { Check, Copy, Terminal } from "lucide-react"
 import rawApiData from './api-data.json'
 import { Input } from "@/components/ui/input"
 import { Search } from "lucide-react"
+import { PageHeader } from '@/components/PageHeader'
 
 // 定义 API 数据类型
 type ApiDoc = {
@@ -63,12 +64,10 @@ export default function ApiDocsPage() {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <div className="space-y-1">
-        <h2 className="text-3xl font-bold tracking-tight">API 接口文档</h2>
-        <p className="text-muted-foreground">
-          查看各个 API 的调用方式及数据格式，供客户端或第三方对接使用。共收录 {apiData.length} 个接口。
-        </p>
-      </div>
+      <PageHeader
+        title="API 接口文档"
+        description={`查看各个 API 的调用方式及数据格式，供客户端或第三方对接使用。共收录 ${apiData.length} 个接口。`}
+      />
 
       <div className="relative max-w-md">
         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />

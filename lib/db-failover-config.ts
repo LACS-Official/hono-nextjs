@@ -12,6 +12,14 @@
  * 因此：运行期修改主库（如在管理面板把备库设为主库）会写回 Supabase，重启后依然生效。
  */
 
+import {
+  DEFAULT_FAILOVER_TUNING,
+  normalizeFailoverTuning,
+  type DbFailoverTuning,
+} from './db-failover-tuning'
+
+export type { DbFailoverTuning }
+
 export const DB_FAILOVER_CONFIG_KEY = 'db_failover_config'
 export const DB_FAILOVER_CONFIG_ID = 'db_failover_config'
 export const DB_FAILOVER_STORAGE_LABEL = 'Supabase system_settings.db_failover_config'
@@ -33,6 +41,8 @@ export interface DbFailoverConfig {
   /** 主库候选 id */
   primary: string
   candidates: DbCandidateConfig[]
+  /** 可编辑运行参数（超时 / 重试 / 切换阈值 / 检查间隔 / 自动切换开关），缺省时使用默认值 */
+  tuning?: DbFailoverTuning
   updatedAt?: string | null
 }
 
@@ -154,6 +164,7 @@ function normalizeConfig(raw: unknown): DbFailoverConfig | null {
   return {
     primary,
     candidates,
+    tuning: normalizeFailoverTuning(val.tuning),
     updatedAt: typeof val.updatedAt === 'string' ? val.updatedAt : null,
   }
 }
@@ -404,10 +415,10 @@ export async function loadDbFailoverConfig(): Promise<DbFailoverConfig | null> {
 
 /** 将故障转移配置写回 Supabase system_settings（REST 优先，失败/不可用时走 PG 直连 upsert） */
 export async function saveDbFailoverConfig(
-  cfg: { primary: string; candidates: DbCandidateConfig[] },
+  cfg: { primary: string; candidates: DbCandidateConfig[]; tuning?: Partial<DbFailoverTuning> },
   updatedBy = 'system'
 ): Promise<DbFailoverConfig> {
-  const normalized = normalizeConfig({ primary: cfg.primary, candidates: cfg.candidates })
+  const normalized = normalizeConfig({ primary: cfg.primary, candidates: cfg.candidates, tuning: cfg.tuning })
   if (!normalized) throw new Error('多库配置无效：至少需要一个启用的 PostgreSQL 候选库')
   const now = new Date().toISOString()
   const payload = {
@@ -478,5 +489,5 @@ export function envFallbackConfig(): DbFailoverConfig {
     push({ id: 'env-settings-db', name: '系统设置库（兜底）', url: settingsUrl, enabled: true, note: 'SYSTEM_SETTINGS_DATABASE_URL' })
   }
 
-  return { primary: candidates[0]?.id || '', candidates, updatedAt: null }
+  return { primary: candidates[0]?.id || '', candidates, tuning: { ...DEFAULT_FAILOVER_TUNING }, updatedAt: null }
 }

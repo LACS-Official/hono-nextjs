@@ -98,8 +98,8 @@ export default function HomePage() {
           <div className="mb-6 flex justify-center">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs">
               <span className="flex h-2 w-2 rounded-full bg-blue-400 animate-pulse" />
-              <span className="font-semibold">v1.5.1 正式发布</span>
-              <span className="text-slate-400 hidden sm:inline">• 管理面板分组导航、系统脉搏运维总览与统一页头</span>
+              <span className="font-semibold">v1.6.0 正式发布</span>
+              <span className="text-slate-400 hidden sm:inline">• 故障转移配置可编辑与后台文案精简</span>
             </div>
           </div>
 

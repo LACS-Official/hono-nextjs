@@ -31,7 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { changelogData } from '@/lib/changelog-data'
 import { PageHeader } from '@/components/PageHeader'
 
-const APP_VERSION = `v${process.env.NEXT_PUBLIC_APP_VERSION || '1.5.1'}`
+const APP_VERSION = `v${process.env.NEXT_PUBLIC_APP_VERSION || '1.6.0'}`
 
 const STACK_ITEMS = [
   { label: '核心框架', value: 'Next.js 14 App Router + Hono', icon: Server },
@@ -264,7 +264,7 @@ export default function AdminAboutPage() {
                     当前版本
                   </CardTitle>
                   <CardDescription className="text-xs text-[#6e6e73] dark:text-[#a1a1a6]">
-                    领创互联网业务一站式管理系统
+                    领创互联网业务管理系统
                   </CardDescription>
                 </div>
               </div>
@@ -331,7 +331,7 @@ export default function AdminAboutPage() {
           <div className="rounded-2xl border border-black/[0.05] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.02] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#6e6e73] dark:text-[#a1a1a6]">
             <div className="flex items-center gap-2">
               <Globe className="h-4 w-4" />
-              领创软件工作室 · 一站式数字化管理系统
+              领创软件工作室 · 数字化管理系统
             </div>
             <a
               href="https://github.com/LACS-Official/hono-nextjs"

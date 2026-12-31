@@ -136,7 +136,7 @@ export default function AnnouncementsCenterPage() {
       {/* 头部标题 */}
       <PageHeader
         title="统一公告管理中心"
-        description="集中管理旗下所有网站站点公告与软件客户端系统公告，支持置顶、多类型展示与精准分发。"
+        description="管理网站站点公告与软件客户端公告"
         icon={Bell}
         actions={
           <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>

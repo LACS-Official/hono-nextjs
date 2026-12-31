@@ -26,7 +26,6 @@ import {
   Wifi,
   Compass,
   CheckCircle2,
-  Sparkles
 } from 'lucide-react'
 import dayjs from 'dayjs'
 
@@ -566,15 +565,9 @@ export default function UserBehaviorPage() {
       {/* 页面头部 */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">用户行为统计与留存分析</h1>
-            <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
-              <Sparkles className="h-3 w-3 mr-1 text-blue-500" />
-              零破坏升级
-            </Badge>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">用户行为统计与留存分析</h1>
           <p className="text-muted-foreground text-sm">
-            基于现有接口无感沉淀的留存队列、24h活跃时段、全链路业务转化漏斗与地域运营商画像
+            用户活跃、留存、转化与设备分布统计
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -616,7 +609,7 @@ export default function UserBehaviorPage() {
         <TabsList className="grid w-full grid-cols-3 max-w-2xl">
           <TabsTrigger value="overview" className="flex items-center gap-2 text-xs font-medium">
             <Activity className="h-4 w-4" />
-            综合深度分析与留存
+            综合分析与留存
           </TabsTrigger>
           <TabsTrigger value="usage" className="flex items-center gap-2 text-xs font-medium">
             <BarChart3 className="h-4 w-4" />
@@ -715,13 +708,12 @@ export default function UserBehaviorPage() {
                   <div>
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
                       <ShieldCheck className="h-4 w-4 text-blue-600" />
-                      用户生命周期留存率矩阵 (Cohort Retention)
+                      留存率矩阵
                     </CardTitle>
                     <CardDescription className="text-xs">
-                      追踪客户端设备在初次启动后持续回访的健康度比率
+                      设备首次启动后的回访比例
                     </CardDescription>
                   </div>
-                  <Badge variant="secondary" className="text-xs">自动回溯</Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -803,7 +795,7 @@ export default function UserBehaviorPage() {
                   <div>
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
                       <Layers className="h-4 w-4 text-purple-600" />
-                      全链路业务转化漏斗 (Funnel)
+                      转化漏斗
                     </CardTitle>
                     <CardDescription className="text-xs">
                       应用启动 ➔ 手机设备连接 ➔ VIP 卡密核销
@@ -856,10 +848,10 @@ export default function UserBehaviorPage() {
                   <div>
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
                       <Clock className="h-4 w-4 text-amber-500" />
-                      24 小时活跃时段热力分布 (Hourly Heatmap)
+                      24 小时活跃时段
                     </CardTitle>
                     <CardDescription className="text-xs">
-                      查看用户在全天 24 小时各时段的启动与操作活跃高峰
+                      各时段启动与操作次数
                     </CardDescription>
                   </div>
                   <Badge variant="outline" className="text-xs bg-amber-50 text-amber-800 border-amber-200">
@@ -908,10 +900,10 @@ export default function UserBehaviorPage() {
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-emerald-600" />
-                  星期活跃周期 (Weekday Trend)
+                  星期活跃周期
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  周末与工作日的用户活跃度比对
+                  周末与工作日活跃对比
                 </CardDescription>
               </CardHeader>
               <CardContent className="pt-2 space-y-2">
@@ -949,13 +941,12 @@ export default function UserBehaviorPage() {
                   <div>
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
                       <Globe2 className="h-4 w-4 text-teal-600" />
-                      用户省份地域分布 (Top Regions)
+                      省份分布
                     </CardTitle>
                     <CardDescription className="text-xs">
-                      根据客户端请求 IP 自动解析的全国各省份装机热度
+                      按请求 IP 统计的省份分布
                     </CardDescription>
                   </div>
-                  <Badge variant="secondary" className="text-xs">IP 自动识别</Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-2.5">
@@ -986,10 +977,10 @@ export default function UserBehaviorPage() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
                   <Wifi className="h-4 w-4 text-cyan-600" />
-                  网络运营商画像 (ISP Distribution)
+                  运营商分布
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  分析客户端所处的网络接入商环境
+                  客户端网络接入商分布
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -1026,13 +1017,12 @@ export default function UserBehaviorPage() {
                 <div>
                   <CardTitle className="text-base font-semibold flex items-center gap-2">
                     <Layers className="h-4 w-4 text-indigo-600" />
-                    操作系统平台分布 (OS Platform)
+                    操作系统分布
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    使用软件的运行系统：Windows / macOS / Linux / Android，含各平台留存表现
+                    各操作系统设备占比与留存
                   </CardDescription>
                 </div>
-                <Badge variant="secondary" className="text-xs">四平台识别</Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-5">

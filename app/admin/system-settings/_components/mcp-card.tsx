@@ -55,7 +55,7 @@ export default function McpCard() {
       icon={Terminal}
       tone="blue"
       title="MCP 服务（本地 Agent 接入）"
-      description="开启后本地 AI Agent 可通过 MCP 查询与管理公告、版本、软件信息等数据；关闭后端点拒绝所有请求"
+      description="开启后本地 MCP 客户端可查询与管理公告、版本、软件信息等数据；关闭后端点拒绝所有请求"
     >
       <RowGroup>
         {/* 总开关 */}

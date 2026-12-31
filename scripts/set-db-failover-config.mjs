@@ -97,8 +97,9 @@ if (!restUrl || !serviceKey) {
 
 async function main() {
   const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
-  // 读取现有配置，保留已有主库选择
+  // 读取现有配置，保留已有主库选择与运行参数（超时/重试/阈值等 tuning）
   let existingPrimary = ''
+  let existingTuning = null
   const r = await fetch(
     `${restUrl}/rest/v1/system_settings?key=eq.db_failover_config&select=value&limit=1`,
     { headers }
@@ -109,6 +110,7 @@ async function main() {
       try {
         const parsed = typeof rows[0].value === 'string' ? JSON.parse(rows[0].value) : rows[0].value
         existingPrimary = String(parsed?.primary || '')
+        if (parsed?.tuning && typeof parsed.tuning === 'object') existingTuning = parsed.tuning
       } catch {}
     }
   }
@@ -117,7 +119,12 @@ async function main() {
   let primary = primaryArg || existingPrimary || enabledIds[0]
   if (!enabledIds.includes(primary)) primary = enabledIds[0]
 
-  const config = { primary, candidates, updatedAt: new Date().toISOString() }
+  const config = {
+    primary,
+    candidates,
+    ...(existingTuning ? { tuning: existingTuning } : {}),
+    updatedAt: new Date().toISOString(),
+  }
   console.log('primary =', primary)
   for (const c of candidates) {
     console.log(`  - ${c.id.padEnd(9)} ${c.enabled === false ? '[停用]' : '[启用]'} ${c.name.padEnd(16)} ${mask(c.url)}`)

@@ -29,6 +29,26 @@ import {
   type DbCandidateConfig,
   type DbFailoverConfig,
 } from './db-failover-config'
+import {
+  DEFAULT_FAILOVER_TUNING,
+  normalizeFailoverTuning,
+  validateFailoverTuning,
+  type DbFailoverTuning,
+} from './db-failover-tuning'
+
+/** 配置校验错误（API 层据此返回 400 而不是 500） */
+export class FailoverValidationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'FailoverValidationError'
+  }
+}
+
+/** 候选库数量上限与字段约束 */
+const MAX_CANDIDATES = 20
+const CANDIDATE_ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/
+const CANDIDATE_NAME_MAX = 60
+const CANDIDATE_NOTE_MAX = 200
 
 export interface DbCandidateState {
   id: string
@@ -81,6 +101,8 @@ export interface FailoverConfigView {
   storage: string
   updatedAt: string | null
   primary: string | null
+  /** 当前生效的可编辑运行参数（超时 / 重试 / 切换阈值 / 检查间隔 / 自动切换开关） */
+  tuning: DbFailoverTuning
   candidates: Array<{ id: string; name: string; host: string; database: string; urlMasked: string; enabled: boolean; note?: string }>
 }
 
@@ -96,6 +118,8 @@ interface CandidateRuntime {
   pool: Pool
   healthy: boolean
   failCount: number
+  /** 连续失败的健康检查轮数（达到 failureThreshold 才判定不可用） */
+  roundFailCount: number
   lastError: string | null
   lastCheck: string | null
 }
@@ -118,6 +142,11 @@ interface FailoverRuntime {
   bootstrap: BootstrapState
   bootstrapSignature: string
   timerStarted: boolean
+  /** 当前生效的可编辑运行参数 */
+  tuning: DbFailoverTuning
+  /** 后台健康检查定时器与当前间隔 */
+  monitorTimer: ReturnType<typeof setInterval> | null
+  monitorIntervalMs: number
   /** 告警节流：key -> 上次发送时间戳，避免同一故障每分钟刷屏 */
   alertThrottle: Record<string, number>
 }
@@ -143,6 +172,9 @@ if (!g[GLOBAL_KEY]) {
     bootstrap: { status: 'idle', checkedAt: null },
     bootstrapSignature: '',
     timerStarted: false,
+    tuning: { ...DEFAULT_FAILOVER_TUNING },
+    monitorTimer: null,
+    monitorIntervalMs: DEFAULT_FAILOVER_TUNING.monitorIntervalMs,
     alertThrottle: {},
   }
 }
@@ -299,7 +331,7 @@ function switchTo(idx: number, reason: string) {
         '切换原因': reason,
         '错误信息': fromError || '—',
         '时间': time,
-        '恢复策略': '主库恢复后每分钟自动回切',
+        '恢复策略': rt.tuning.autoFailback ? '主库恢复后自动回切' : '自动回切已关闭，主库恢复后需手动切换',
       },
       windowMs: 60_000,
     })
@@ -307,6 +339,14 @@ function switchTo(idx: number, reason: string) {
 }
 
 function applyConfig(config: DbFailoverConfig, source: 'supabase' | 'env') {
+  // 运行参数：先归一化再单独生效；参数变化不重建连接池、不重置活跃库与切换次数
+  const tuning = normalizeFailoverTuning(config.tuning)
+  const tuningChanged = JSON.stringify(tuning) !== JSON.stringify(rt.tuning)
+  rt.tuning = tuning
+  if (tuningChanged || !rt.monitorTimer) {
+    ensureMonitor(tuning.monitorIntervalMs)
+  }
+
   // 硬性规则：Supabase 永不作为业务数据主库/备库，构建运行时一律过滤掉
   const enabled = (config.candidates || []).filter(
     (c) => c.enabled !== false && c.url && !isSupabaseHost(c.url)
@@ -328,6 +368,7 @@ function applyConfig(config: DbFailoverConfig, source: 'supabase' | 'env') {
   const prevActiveId = rt.candidates[rt.activeIndex]?.id
   const prevPrimaryId = rt.configPrimaryId
   for (const c of rt.candidates) {
+    // 配置签名变化（候选主库/名称/连接串发生改动）时必须结束旧连接池，避免连接泄漏
     c.pool.end().catch(() => {})
   }
 
@@ -345,6 +386,7 @@ function applyConfig(config: DbFailoverConfig, source: 'supabase' | 'env') {
       pool: buildPool(c),
       healthy: true, // 初始乐观假定健康，首次真实失败即标记并切换
       failCount: 0,
+      roundFailCount: 0,
       lastError: null,
       lastCheck: null,
     }
@@ -439,7 +481,7 @@ async function runWithFailover<T>(
     try {
       const res = await fn(cand.pool, cand, idx)
       markSuccess(idx)
-      if (idx !== rt.activeIndex) {
+      if (idx !== rt.activeIndex && rt.tuning.autoFailover) {
         switchTo(idx, `当前库不可用，自动切换至 ${cand.name}`)
       }
       return res
@@ -490,7 +532,7 @@ async function failoverConnect(): Promise<any> {
     try {
       const client: any = await cand.pool.connect()
       markSuccess(idx)
-      if (idx !== rt.activeIndex) {
+      if (idx !== rt.activeIndex && rt.tuning.autoFailover) {
         switchTo(idx, `当前库不可用，自动切换至 ${cand.name}`)
       }
       // 事务内出现基础设施级错误时标记该候选失败，后续请求自动转移
@@ -564,11 +606,7 @@ export async function runOnInactiveCandidate<T>(
   throw lastErr || new Error('没有可用的独立备库')
 }
 
-/** 单次探测超时（毫秒）与重试间隔，避免瞬时网络抖动被误判为数据库不可用 */
-const PROBE_ATTEMPT_TIMEOUT_MS = 4000
-const PROBE_RETRY_DELAY_MS = 800
-const PROBE_MAX_ATTEMPTS = 2
-
+/** 探测超时 / 重试策略来自 rt.tuning（默认 4000ms 超时、2 次尝试、800ms 间隔），避免瞬时抖动误判 */
 function withProbeTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`探测超时（${ms}ms）`)), ms)
@@ -590,42 +628,57 @@ function withProbeTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  * 防止单次连接超时/冷启动抖动触发误告警或误切换。
  */
 async function probeCandidate(c: CandidateRuntime): Promise<void> {
+  const { probeMaxAttempts, probeTimeoutMs, probeRetryDelayMs } = rt.tuning
+  const maxAttempts = Math.max(1, probeMaxAttempts)
   let lastErr: unknown = null
-  for (let attempt = 1; attempt <= PROBE_MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      await withProbeTimeout(c.pool.query('SELECT 1'), PROBE_ATTEMPT_TIMEOUT_MS)
+      await withProbeTimeout(c.pool.query('SELECT 1'), probeTimeoutMs)
       return
     } catch (err) {
       lastErr = err
-      if (attempt < PROBE_MAX_ATTEMPTS) {
-        await new Promise((resolve) => setTimeout(resolve, PROBE_RETRY_DELAY_MS))
+      if (attempt < maxAttempts && probeRetryDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, probeRetryDelayMs))
       }
     }
   }
   const msg = String((lastErr as { message?: string })?.message || lastErr || '探测失败')
-  throw new Error(`连续 ${PROBE_MAX_ATTEMPTS} 次探测失败（已重试）: ${msg}`)
+  throw new Error(
+    maxAttempts > 1 ? `连续 ${maxAttempts} 次探测失败（已重试）: ${msg}` : `探测失败: ${msg}`
+  )
 }
 
 /** 主动探测所有启用候选库；主库恢复后自动回切，主库失败时切到健康备库 */
 export async function runFailoverHealthCheck(opts: { reload?: boolean } = {}): Promise<FailoverStatus> {
   await ensureRuntime(Boolean(opts.reload))
+  const tuning = rt.tuning
+  const threshold = Math.max(1, tuning.failureThreshold)
 
   await Promise.all(
     rt.candidates.map(async (c, idx) => {
       try {
         await probeCandidate(c)
+        c.roundFailCount = 0
         markSuccess(idx)
       } catch (err) {
-        markFailure(idx, err)
+        // 连续失败轮数未达到「失败阈值」时只记录错误、保留原健康状态，不触发切换/告警
+        c.roundFailCount = (c.roundFailCount || 0) + 1
+        if (c.roundFailCount >= threshold) {
+          markFailure(idx, err)
+        } else {
+          const msg = String((err as { message?: string })?.message || err || '探测失败').slice(0, 200)
+          c.lastError = `探测失败（第 ${c.roundFailCount}/${threshold} 轮）: ${msg}`.slice(0, 240)
+          c.lastCheck = new Date().toISOString()
+        }
       }
     })
   )
 
   let switchedThisRound = false
-  if (rt.candidates[0]?.healthy && rt.activeIndex !== 0) {
+  if (tuning.autoFailback && rt.candidates[0]?.healthy && rt.activeIndex !== 0) {
     switchTo(0, '主库已恢复，自动回切')
     switchedThisRound = true
-  } else if (!rt.candidates[rt.activeIndex]?.healthy) {
+  } else if (tuning.autoFailover && !rt.candidates[rt.activeIndex]?.healthy) {
     const firstHealthy = rt.candidates.findIndex((c) => c.healthy)
     if (firstHealthy >= 0) {
       switchTo(firstHealthy, '当前活跃库不可用，切换至健康库')
@@ -656,7 +709,7 @@ export async function runFailoverHealthCheck(opts: { reload?: boolean } = {}): P
         fields: {
           '活跃库': `${active.name} (${active.host})`,
           '错误摘要': errorSummary,
-          '探测方式': `每个候选库连续探测 ${PROBE_MAX_ATTEMPTS} 次（单次超时 ${PROBE_ATTEMPT_TIMEOUT_MS}ms），全部失败后才告警`,
+          '探测方式': `每个候选库连续探测 ${rt.tuning.probeMaxAttempts} 次（单次超时 ${rt.tuning.probeTimeoutMs}ms），连续 ${rt.tuning.failureThreshold} 轮失败后告警`,
           '已停用候选': disabledSummary,
           '时间': time,
           '已自动切换次数': rt.switchCount,
@@ -667,11 +720,11 @@ export async function runFailoverHealthCheck(opts: { reload?: boolean } = {}): P
       void sendFailoverAlert({
         key: 'db-primary-down-no-backup',
         title: '【数据库告警】业务主库不可用（当前无可用备库）',
-        content: `业务主库 ${active.name} 连续 ${PROBE_MAX_ATTEMPTS} 次健康探测失败（已自动重试），且当前没有启用的备库可自动切换。若为主库瞬时网络抖动，请结合实际业务访问情况判断；如需高可用，请启用或添加第二个业务数据库作为备库。`,
+        content: `业务主库 ${active.name} 连续 ${rt.tuning.probeMaxAttempts} 次健康探测失败（已自动重试），且当前没有启用的备库可自动切换。若为主库瞬时网络抖动，请结合实际业务访问情况判断；如需高可用，请启用或添加第二个业务数据库作为备库。`,
         fields: {
           '活跃库': `${active.name} (${active.host})`,
           '探测结果': errorSummary,
-          '探测方式': `连续探测 ${PROBE_MAX_ATTEMPTS} 次（单次超时 ${PROBE_ATTEMPT_TIMEOUT_MS}ms），全部失败后才告警`,
+          '探测方式': `连续探测 ${rt.tuning.probeMaxAttempts} 次（单次超时 ${rt.tuning.probeTimeoutMs}ms），连续 ${rt.tuning.failureThreshold} 轮失败后告警`,
           '可用备库': '无（0 个启用的备库）',
           '已停用候选': disabledSummary,
           '时间': time,
@@ -749,6 +802,7 @@ export function getFailoverConfigView(): FailoverConfigView {
     storage: DB_FAILOVER_STORAGE_LABEL,
     updatedAt: rt.configUpdatedAt,
     primary: rt.configPrimaryId,
+    tuning: { ...rt.tuning },
     candidates: (rt.rawConfig?.candidates || []).map((c) => {
       const ep = parseDbEndpoint(c.url)
       return {
@@ -806,7 +860,8 @@ export async function switchPrimary(
     console.warn('[db-failover] 切换主库时读取配置失败，使用内存配置:', (err as Error)?.message || err)
   }
   if (!current) return { ok: false, error: '无法读取当前多库配置', status: getFailoverStatus() }
-  const next: DbFailoverConfig = { primary: id, candidates: current.candidates }
+  // 保留当前生效的 tuning，避免只切换主库时把运行参数重置为默认值
+  const next: DbFailoverConfig = { primary: id, candidates: current.candidates, tuning: current.tuning ?? rt.tuning }
   try {
     await saveDbFailoverConfig(next, 'admin')
   } catch (err) {
@@ -830,8 +885,19 @@ export async function switchPrimary(
 export async function updateDbFailoverConfig(input: {
   primary?: string
   candidates: Array<{ id: string; name?: string; url?: string; enabled?: boolean; note?: string }>
+  tuning?: Partial<DbFailoverTuning>
 }): Promise<FailoverStatus> {
   await ensureRuntime()
+
+  // ---------- 1. 参数校验（先校验再读取/写入，避免非法输入影响运行时） ----------
+  const rawCandidates = Array.isArray(input?.candidates) ? input.candidates : []
+  if (!rawCandidates.length) {
+    throw new FailoverValidationError('至少保留一个候选库')
+  }
+  if (rawCandidates.length > MAX_CANDIDATES) {
+    throw new FailoverValidationError(`候选库数量不能超过 ${MAX_CANDIDATES} 个`)
+  }
+
   let current: DbFailoverConfig | null = rt.rawConfig
   try {
     current = (await loadDbFailoverConfig()) || rt.rawConfig
@@ -841,53 +907,121 @@ export async function updateDbFailoverConfig(input: {
   const existing = new Map((current?.candidates || []).map((c) => [c.id, c]))
   const merged: DbCandidateConfig[] = []
   const seen = new Set<string>()
-  for (const item of input.candidates || []) {
+  const errors: string[] = []
+
+  for (const item of rawCandidates) {
     const id = String(item?.id || '').trim()
-    if (!id || seen.has(id)) continue
+    if (!id) {
+      errors.push('存在缺少 id 的候选库')
+      continue
+    }
+    if (!CANDIDATE_ID_PATTERN.test(id)) {
+      errors.push(`候选库 id「${id}」格式非法：仅允许字母、数字、下划线和连字符，长度 1–40`)
+      continue
+    }
+    if (seen.has(id)) {
+      errors.push(`候选库 id「${id}」重复`)
+      continue
+    }
     seen.add(id)
+
     const old = existing.get(id)
     let url = typeof item.url === 'string' ? item.url.trim() : ''
+    // 前端回传空串或脱敏串（含 ***）时沿用原连接串，避免真实凭据被覆盖
     if (!url || url.includes('***')) url = old?.url || ''
-    if (!/^postgres(ql)?:\/\//i.test(url)) throw new Error(`候选库 ${id} 缺少有效的 PostgreSQL 连接串`)
+    if (!url) {
+      errors.push(`候选库「${id}」缺少 PostgreSQL 连接串`)
+      continue
+    }
+    if (!/^postgres(ql)?:\/\//i.test(url)) {
+      errors.push(`候选库「${id}」连接串必须以 postgres:// 或 postgresql:// 开头`)
+      continue
+    }
+    const endpoint = parseDbEndpoint(url)
+    if (!endpoint.host || endpoint.host === 'unknown') {
+      errors.push(`候选库「${id}」连接串无法解析出主机名`)
+      continue
+    }
+
+    const name = (String(item.name ?? old?.name ?? id).trim() || id).slice(0, CANDIDATE_NAME_MAX)
+    const noteRaw = item.note !== undefined ? String(item.note ?? '').trim() : old?.note
+    const note = noteRaw ? noteRaw.slice(0, CANDIDATE_NOTE_MAX) : undefined
+
     // 硬性规则：Supabase 永不作为业务数据候选库，强制停用
     const supabaseForbidden = isSupabaseHost(url)
     merged.push({
       id,
-      name: String(item.name || old?.name || id),
+      name,
       url,
       enabled: supabaseForbidden ? false : item.enabled !== false,
       note: supabaseForbidden
         ? 'Supabase 仅用于 Auth/系统设置，禁止作为业务数据主库/备库（已强制停用）'
-        : item.note ?? old?.note,
+        : note,
     })
   }
-  if (!merged.length) throw new Error('至少保留一个候选库')
+
+  if (errors.length) {
+    throw new FailoverValidationError(errors.join('；'))
+  }
+
   const enabledIds = merged
     .filter((c) => c.enabled !== false && !isSupabaseHost(c.url))
     .map((c) => c.id)
   if (!enabledIds.length) {
-    throw new Error('至少启用一个非 Supabase 的业务数据候选库（Supabase 仅用于 Auth/系统设置，不可作为业务数据主库/备库）')
+    throw new FailoverValidationError(
+      '至少启用一个非 Supabase 的业务数据候选库（Supabase 仅用于 Auth/系统设置，不可作为业务数据主库/备库）'
+    )
   }
-  const primary =
-    input.primary && enabledIds.includes(input.primary)
-      ? input.primary
-      : current?.primary && enabledIds.includes(current.primary)
-        ? current.primary
-        : enabledIds[0]
-  const next: DbFailoverConfig = { primary, candidates: merged }
+
+  // 主库校验：显式指定时必须存在且已启用；未指定时沿用当前主库（不可用则取第一个启用候选）
+  let primary: string
+  const requestedPrimary = typeof input.primary === 'string' ? input.primary.trim() : ''
+  if (requestedPrimary) {
+    if (!merged.some((c) => c.id === requestedPrimary)) {
+      throw new FailoverValidationError(`主库「${requestedPrimary}」不存在于候选列表`)
+    }
+    if (!enabledIds.includes(requestedPrimary)) {
+      throw new FailoverValidationError(`主库「${requestedPrimary}」未启用（或指向 Supabase），请先启用后再设为主库`)
+    }
+    primary = requestedPrimary
+  } else if (current?.primary && enabledIds.includes(current.primary)) {
+    primary = current.primary
+  } else {
+    primary = enabledIds[0]
+  }
+
+  // 运行参数校验：非法输入直接拒绝，保持原配置不变
+  const tuningResult = validateFailoverTuning(input.tuning, rt.tuning || DEFAULT_FAILOVER_TUNING)
+  if (!tuningResult.ok) {
+    throw new FailoverValidationError(`运行参数校验失败：${tuningResult.errors.join('；')}`)
+  }
+
+  // ---------- 2. 持久化并应用（先写 Supabase 成功后再切换运行时，写失败不影响现有逻辑） ----------
+  const next: DbFailoverConfig = { primary, candidates: merged, tuning: tuningResult.tuning }
   await saveDbFailoverConfig(next, 'admin')
   applyConfig({ ...next, updatedAt: new Date().toISOString() }, 'supabase')
   return runFailoverHealthCheck()
 }
 
-/** 启动后台健康检查（每分钟一次：刷新配置 + 探测 + 主库恢复自动回切） */
-export function startFailoverMonitor(intervalMs = 60000) {
-  if (rt.timerStarted) return
-  rt.timerStarted = true
-  const timer = setInterval(() => {
+/** 确保后台健康检查定时器按指定间隔运行（间隔变更时平滑重启，不丢失定时器） */
+function ensureMonitor(intervalMs: number) {
+  const interval = Math.max(10000, Math.round(Number(intervalMs) || DEFAULT_FAILOVER_TUNING.monitorIntervalMs))
+  if (rt.monitorTimer && rt.monitorIntervalMs === interval) {
+    rt.timerStarted = true
+    return
+  }
+  if (rt.monitorTimer) clearInterval(rt.monitorTimer)
+  rt.monitorIntervalMs = interval
+  rt.monitorTimer = setInterval(() => {
     runFailoverHealthCheck({ reload: true }).catch(() => {})
-  }, intervalMs)
-  if (typeof timer.unref === 'function') timer.unref()
+  }, interval)
+  if (typeof (rt.monitorTimer as any).unref === 'function') (rt.monitorTimer as any).unref()
+  rt.timerStarted = true
+}
+
+/** 启动后台健康检查（默认按配置的检查间隔，每分钟一次：刷新配置 + 探测 + 主库恢复自动回切） */
+export function startFailoverMonitor(intervalMs?: number) {
+  ensureMonitor(intervalMs || rt.tuning.monitorIntervalMs)
 }
 
 startFailoverMonitor()

@@ -98,9 +98,16 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'save') {
+      if (body?.candidates !== undefined && !Array.isArray(body?.candidates)) {
+        return NextResponse.json(
+          { success: false, error: '候选库列表格式错误：candidates 必须为数组', data: getFailoverStatus(), config: getFailoverConfigView() },
+          { status: 400, headers: NO_STORE }
+        )
+      }
       const status = await updateDbFailoverConfig({
         primary: typeof body?.primary === 'string' ? body.primary : undefined,
         candidates: Array.isArray(body?.candidates) ? body.candidates : [],
+        tuning: body?.tuning && typeof body.tuning === 'object' ? body.tuning : undefined,
       })
       return NextResponse.json({ success: true, data: status, config: getFailoverConfigView() }, { headers: NO_STORE })
     }
@@ -109,9 +116,10 @@ export async function POST(request: NextRequest) {
     const status = await runFailoverHealthCheck({ reload: true })
     return NextResponse.json({ success: true, data: status, config: getFailoverConfigView() }, { headers: NO_STORE })
   } catch (error) {
+    const isValidation = (error as Error)?.name === 'FailoverValidationError'
     return NextResponse.json(
       { success: false, error: errorMessage(error), data: getFailoverStatus(), config: getFailoverConfigView() },
-      { status: 500, headers: NO_STORE }
+      { status: isValidation ? 400 : 500, headers: NO_STORE }
     )
   }
 }

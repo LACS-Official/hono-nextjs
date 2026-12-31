@@ -6,6 +6,10 @@
  * 不再依赖环境变量；支持立即探测、重新读取配置、把一个健康备库设为主库（写回 Supabase）。
  */
 import React, { useCallback, useEffect, useState } from 'react'
+import FailoverConfigEditor, {
+  type FailoverConfigView,
+  type FailoverSavePayload,
+} from '@/components/FailoverConfigEditor'
 
 interface Candidate {
   id: string
@@ -96,6 +100,10 @@ export default function DbFailoverPanel() {
   const [backupLoading, setBackupLoading] = useState(false)
   const [backupMessage, setBackupMessage] = useState('')
   const [backupError, setBackupError] = useState('')
+  const [config, setConfig] = useState<FailoverConfigView | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   const load = useCallback(async (action: 'status' | 'probe' = 'status') => {
     setLoading(true)
@@ -104,6 +112,7 @@ export default function DbFailoverPanel() {
       const json = await res.json()
       if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`)
       setStatus(json.data || null)
+      if (json.config) setConfig(json.config)
       setMessage('')
     } catch (e) {
       setMessage('加载失败：' + String((e as Error)?.message || e))
@@ -169,6 +178,7 @@ export default function DbFailoverPanel() {
       })
       const json = await res.json()
       if (json.data) setStatus(json.data)
+      if (json.config) setConfig(json.config)
       if (!res.ok || !json.success) throw new Error(json.error || '操作失败')
       setMessage(okText)
       setMessageTone('info')
@@ -193,6 +203,32 @@ export default function DbFailoverPanel() {
     await post({ action: 'reload' }, '已重新读取 Supabase 多库配置并完成探测')
     setLoading(false)
   }
+
+  // 保存编辑后的配置（主从节点 + 运行参数）：后端校验通过后写入 Supabase 并立即生效
+  const saveConfig = useCallback(async (payload: FailoverSavePayload): Promise<boolean> => {
+    setSaving(true)
+    setSaveError('')
+    try {
+      const res = await fetch('/api/admin/db-failover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save', ...payload }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (json.data) setStatus(json.data)
+      if (json.config) setConfig(json.config)
+      if (!res.ok || !json.success) throw new Error(json.error || `保存失败（HTTP ${res.status}）`)
+      setEditing(false)
+      setMessage('配置已保存并生效')
+      setMessageTone('info')
+      return true
+    } catch (e) {
+      setSaveError(String((e as Error)?.message || e))
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }, [])
 
   const bootstrapTone =
     status?.bootstrap?.status === 'failed'
@@ -344,18 +380,51 @@ export default function DbFailoverPanel() {
         </div>
       )}
 
+      {config?.tuning && !editing && (
+        <div className="text-[11px] leading-relaxed text-gray-500">
+          运行参数：单次超时 {config.tuning.probeTimeoutMs}ms · 每轮探测 {config.tuning.probeMaxAttempts} 次 · 重试间隔 {config.tuning.probeRetryDelayMs}ms · 失败阈值 {config.tuning.failureThreshold} 轮 · 检查间隔 {Math.round(config.tuning.monitorIntervalMs / 1000)}s · 自动切换{config.tuning.autoFailover ? '开' : '关'} · 自动回切{config.tuning.autoFailback ? '开' : '关'}
+        </div>
+      )}
+
       {message && (
         <div className={`text-xs ${messageTone === 'error' ? 'text-red-600' : 'text-green-700'}`}>{message}</div>
       )}
 
+      {editing && config && (
+        <FailoverConfigEditor
+          key={`${config.updatedAt || ''}-${config.candidates.map((c) => c.id).join(',')}`}
+          config={config}
+          saving={saving}
+          error={saveError}
+          onCancel={() => {
+            setEditing(false)
+            setSaveError('')
+          }}
+          onSave={saveConfig}
+        />
+      )}
+
       <div className="flex flex-wrap gap-2">
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => {
+              setSaveError('')
+              setEditing(true)
+            }}
+            disabled={loading || !config}
+            className="rounded bg-gray-900 px-3 py-1 text-xs text-white hover:bg-gray-800 disabled:opacity-50 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+          >
+            编辑配置
+          </button>
+        )}
         <button
           type="button"
           onClick={() => {
             setLoading(true)
             load('probe').finally(() => setLoading(false))
           }}
-          disabled={loading}
+          disabled={loading || editing}
           className="rounded border px-3 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:hover:bg-white/10"
         >
           {loading ? '探测中…' : '立即探测全部'}
@@ -363,7 +432,7 @@ export default function DbFailoverPanel() {
         <button
           type="button"
           onClick={reload}
-          disabled={loading}
+          disabled={loading || editing}
           className="rounded border px-3 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:hover:bg-white/10"
         >
           重新读取配置
@@ -371,7 +440,7 @@ export default function DbFailoverPanel() {
       </div>
       <div className="text-[11px] leading-relaxed text-gray-500">
         <span className="text-amber-700">Supabase 仅用于 Auth 与系统设置（含多库配置）存储，永久禁止作为业务数据主库/备库，不参与业务读写与切换。</span>
-        {' '}主库配额超限（402）、断连或超时时自动切到健康备库，主库恢复后每分钟自动回切；业务 SQL 错误不会误触发切换。
+        {' '}主库配额超限（402）、断连或超时时自动切到健康备库，主库恢复后按下一次健康检查自动回切（默认每分钟）；业务 SQL 错误不会误触发切换。
         启用至少 2 个非 Supabase 的业务数据候选库时才能自动切换，仅 1 个时只能检测并推送告警。
         配置与主库选择均持久化在 Supabase，不依赖环境变量。主库不可用 / 自动切换 / 恢复回切时会通过系统设置的 Webhook 机器人推送告警。
       </div>

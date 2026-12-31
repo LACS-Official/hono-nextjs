@@ -39,6 +39,7 @@ import {
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import debounce from 'lodash/debounce'
+import { AccountDialog } from '@/components/AccountDialog'
 
 interface NavigationProps {
   className?: string
@@ -52,6 +53,7 @@ export default function Navigation({ className, collapsed, setCollapsed, isMobil
   const pathname = usePathname()
   const { user, logout } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
 
   // Handlers and effects for resize are now managed by parent or purely props based
   
@@ -220,7 +222,7 @@ export default function Navigation({ className, collapsed, setCollapsed, isMobil
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel>我的账户</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => router.push('/admin/system-settings')}>
+            <DropdownMenuItem onClick={() => setAccountOpen(true)}>
               <User className="mr-2 h-4 w-4" />
               <span>账户与资料</span>
             </DropdownMenuItem>
@@ -311,7 +313,14 @@ export default function Navigation({ className, collapsed, setCollapsed, isMobil
                     </nav>
                  </ScrollArea>
                  <div className="p-4 border-t bg-background">
-                    <div className="flex items-center gap-3 mb-4 px-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false)
+                        setAccountOpen(true)
+                      }}
+                      className="flex items-center gap-3 mb-4 px-2 py-1.5 w-full rounded-lg text-left hover:bg-muted transition-colors"
+                    >
                          <Avatar className="h-9 w-9">
                             <AvatarImage src={user?.avatar_url} />
                             <AvatarFallback><User className="h-4 w-4" /></AvatarFallback>
@@ -320,7 +329,8 @@ export default function Navigation({ className, collapsed, setCollapsed, isMobil
                             <span className="text-sm font-medium truncate">{user?.name || '管理员'}</span>
                             <span className="text-xs text-muted-foreground truncate">{user?.email}</span>
                           </div>
-                    </div>
+                          <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" />
+                    </button>
                     <Button variant="outline" className="w-full justify-start text-destructive" onClick={handleLogout}>
                        <LogOut className="mr-2 h-4 w-4" />
                        退出登录
@@ -340,6 +350,8 @@ export default function Navigation({ className, collapsed, setCollapsed, isMobil
           </div>
         </header>
       )}
+
+      <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
     </>
   )
 }

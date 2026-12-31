@@ -288,6 +288,7 @@ export default function SystemSettingsPage() {
   const [settings, setSettings] = useState<SystemSetting[]>([])
   const [loading, setLoading] = useState(false)
   const [activeTab, setActiveTab] = useState('appearance')
+  const validTabs = ['appearance', 'security', 'notifications', 'integrations', 'data', 'login-logs', 'audit', 'raw-settings']
   const [searchText, setSearchText] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [savingKey, setSavingKey] = useState<string | null>(null)
@@ -1472,6 +1473,24 @@ export default function SystemSettingsPage() {
   useEffect(() => {
     if (activeTab === 'audit' && auditLogs.length === 0) fetchAuditLogs()
     if (activeTab === 'login-logs' && loginLogs.length === 0) fetchLoginLogs()
+  }, [activeTab])
+
+  // 页签与 URL 同步：支持 /admin/system-settings?tab=security 直达，刷新/分享后保持当前页签
+  useEffect(() => {
+    try {
+      const tab = new URLSearchParams(window.location.search).get('tab')
+      if (tab && validTabs.includes(tab)) setActiveTab(tab)
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href)
+      if (url.searchParams.get('tab') !== activeTab) {
+        url.searchParams.set('tab', activeTab)
+        window.history.replaceState(null, '', url.toString())
+      }
+    } catch {}
   }, [activeTab])
 
   const getDeviceIcon = (type: string) => {

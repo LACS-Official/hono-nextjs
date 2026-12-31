@@ -19,7 +19,8 @@ import {
   BarChart,
   Info,
   BookOpen,
-  BadgeInfo
+  BadgeInfo,
+  History
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -104,6 +105,11 @@ export default function Navigation({ className, collapsed, setCollapsed, isMobil
       href: '/admin/login-logs',
       icon: FileText,
       label: '登录日志',
+    },
+    {
+      href: '/admin/audit-logs',
+      icon: History,
+      label: '审计日志',
     },
     {
       href: '/admin/donors',

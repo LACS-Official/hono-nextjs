@@ -18,6 +18,7 @@ interface AutoTaskRun {
   backupRan?: boolean
   backupStatus?: string
   auditDeleted?: number
+  expiryNotified?: number
   error?: string
 }
 
@@ -111,6 +112,7 @@ export default function AutoTaskPage() {
                 <th className="px-3 py-2 font-medium">活跃业务库</th>
                 <th className="px-3 py-2 font-medium">备份</th>
                 <th className="px-3 py-2 font-medium">清理审计日志</th>
+                <th className="px-3 py-2 font-medium">到期提醒</th>
                 <th className="px-3 py-2 font-medium">失败原因</th>
               </tr>
             </thead>
@@ -139,6 +141,9 @@ export default function AutoTaskPage() {
                   <td className="whitespace-nowrap px-3 py-2">
                     {h.auditDeleted != null ? `${h.auditDeleted} 条` : '—'}
                   </td>
+                  <td className="whitespace-nowrap px-3 py-2">
+                    {h.expiryNotified != null ? `${h.expiryNotified} 个` : '—'}
+                  </td>
                   <td className="max-w-[280px] px-3 py-2 text-rose-600 dark:text-rose-400">
                     {h.error || '—'}
                   </td>
@@ -146,7 +151,7 @@ export default function AutoTaskPage() {
               ))}
               {!history.length && (
                 <tr>
-                  <td colSpan={8} className="px-3 py-10 text-center text-muted-foreground">
+                  <td colSpan={9} className="px-3 py-10 text-center text-muted-foreground">
                     <Timer className="mx-auto mb-2 h-5 w-5" />
                     暂无执行记录，点击「立即执行」创建第一条
                   </td>

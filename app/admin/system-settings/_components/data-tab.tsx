@@ -245,6 +245,56 @@ function MaintenanceCard() {
           </div>
         </SettingRow>
 
+        <SettingRow title="激活码到期提醒" description="未使用激活码到期前多少天发送提醒（0 关闭，1-30）">
+          <div className="flex items-center gap-2">
+            <SavedHint
+              saving={savingKey === 'activation_expiry_notify_days'}
+              saved={savedKey === 'activation_expiry_notify_days'}
+            />
+            <Input
+              type="number"
+              min={0}
+              max={30}
+              value={appConfig.activationNotifyDays}
+              onChange={(e) => updateConfig({ activationNotifyDays: e.target.value })}
+              onBlur={() => {
+                const val = String(Math.min(30, Math.max(0, parseInt(appConfig.activationNotifyDays || '0', 10) || 0)))
+                if (val === appConfig.activationNotifyDays.trim()) return
+                updateConfig({ activationNotifyDays: val })
+                persistSettingItem('activation_expiry_notify_days', val, 'database', '激活码到期前提醒天数', 'number', false, {
+                  silent: true,
+                })
+              }}
+              className="h-8 w-[90px] rounded-lg text-xs"
+            />
+          </div>
+        </SettingRow>
+
+        <SettingRow title="激活码宽限期" description="激活码过期后仍可激活的天数（0 关闭，1-30）">
+          <div className="flex items-center gap-2">
+            <SavedHint
+              saving={savingKey === 'activation_grace_days'}
+              saved={savedKey === 'activation_grace_days'}
+            />
+            <Input
+              type="number"
+              min={0}
+              max={30}
+              value={appConfig.activationGraceDays}
+              onChange={(e) => updateConfig({ activationGraceDays: e.target.value })}
+              onBlur={() => {
+                const val = String(Math.min(30, Math.max(0, parseInt(appConfig.activationGraceDays || '0', 10) || 0)))
+                if (val === appConfig.activationGraceDays.trim()) return
+                updateConfig({ activationGraceDays: val })
+                persistSettingItem('activation_grace_days', val, 'database', '激活码过期宽限期（天）', 'number', false, {
+                  silent: true,
+                })
+              }}
+              className="h-8 w-[90px] rounded-lg text-xs"
+            />
+          </div>
+        </SettingRow>
+
         <SettingRow title="日志保留时长" description="登录及审计日志的最长保存时间">
           <Select
             value={appConfig.logRetentionDays}

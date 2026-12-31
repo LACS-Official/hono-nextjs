@@ -128,6 +128,7 @@ interface AutoTaskRunRecord {
   backupRan?: boolean
   backupStatus?: string
   auditDeleted?: number
+  expiryNotified?: number
   error?: string
 }
 
@@ -320,6 +321,15 @@ export async function GET(request: NextRequest) {
       auditCleanup = { ok: false, deleted: 0, error: acErr?.message || '审计日志清理异常' }
     }
 
+    // 激活码到期前提醒：未使用且临近过期的激活码通过告警通道提醒一次
+    let expiryReminders: any = null
+    try {
+      const { runActivationExpiryReminders } = await import('@/lib/activation-expiry')
+      expiryReminders = await runActivationExpiryReminders()
+    } catch (expErr: any) {
+      expiryReminders = { ok: false, sent: 0, error: expErr?.message || '激活码到期提醒异常' }
+    }
+
     // 记录本次执行结果到 system_settings.panel_auto_task，供仪表板「系统脉搏」读取
     await recordAutoTaskRun({
       at: timestamp,
@@ -332,6 +342,7 @@ export async function GET(request: NextRequest) {
       backupRan: Boolean(backup?.ran),
       backupStatus: backup?.record?.status || backup?.reason || (backupParam === '0' ? 'skipped' : 'not-run'),
       auditDeleted: Number(auditCleanup?.deleted || 0),
+      expiryNotified: Number(expiryReminders?.sent || 0),
     })
 
     const host = request.headers.get('host') || 'admin.lacs.cc'
@@ -348,6 +359,7 @@ export async function GET(request: NextRequest) {
       failover,
       backup,
       auditCleanup,
+      expiryReminders,
       durationMs: Date.now() - startedAt,
       host,
       suggestions: {

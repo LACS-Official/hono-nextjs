@@ -37,6 +37,7 @@ const EVENT_LABEL: Record<string, string> = {
   system_error: '系统异常',
   suspicious_login: '异常登录',
   vip_activation: '激活码激活',
+  activation_expiring: '激活码即将到期',
 }
 
 export default function AlertsPage() {

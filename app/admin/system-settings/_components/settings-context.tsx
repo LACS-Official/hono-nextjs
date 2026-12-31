@@ -131,6 +131,8 @@ export interface AppConfigState {
 
   autoCleanupExpiredCodes: boolean
   logRetentionDays: string
+  activationNotifyDays: string
+  activationGraceDays: string
 }
 
 export const defaultAppConfig: AppConfigState = {
@@ -194,6 +196,8 @@ export const defaultAppConfig: AppConfigState = {
 
   autoCleanupExpiredCodes: true,
   logRetentionDays: '30',
+  activationNotifyDays: '3',
+  activationGraceDays: '0',
 }
 
 export const CATEGORY_LABELS: Record<string, string> = {
@@ -415,6 +419,12 @@ function applySettingToConfig(next: AppConfigState, s: { key: string; value: str
       break
     case 'alert_email_to':
       next.alertEmailTo = v || ''
+      break
+    case 'activation_expiry_notify_days':
+      if (v !== undefined && v !== null && String(v).trim() !== '') next.activationNotifyDays = String(v)
+      break
+    case 'activation_grace_days':
+      if (v !== undefined && v !== null && String(v).trim() !== '') next.activationGraceDays = String(v)
       break
   }
 }

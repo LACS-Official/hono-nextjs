@@ -149,8 +149,19 @@ export async function POST(request: NextRequest) {
     }
 
     const now = TimeUtils.nowInChina()
+    // 过期宽限期：过期后 N 天内仍可激活（0 表示关闭宽限期）
+    let inGracePeriod = false
+    let graceUntil: Date | null = null
     if (now > activationCode.expiresAt) {
-      return fail()
+      const { getActivationExpiryPolicy } = await import('@/lib/activation-expiry')
+      const policy = await getActivationExpiryPolicy()
+      if (policy.graceDays > 0) {
+        graceUntil = new Date(activationCode.expiresAt.getTime() + policy.graceDays * 24 * 60 * 60 * 1000)
+        inGracePeriod = now <= graceUntil
+      }
+      if (!inGracePeriod) {
+        return fail()
+      }
     }
 
     // 8) 标记为已使用（带并发条件防重复兑换）
@@ -183,6 +194,7 @@ export async function POST(request: NextRequest) {
       isUsed: updatedCode.isUsed,
       usedAt: updatedCode.usedAt!.toISOString(),
       isExpired: false,
+      inGracePeriod,
       productInfo: updatedCode.productInfo,
       metadata: updatedCode.metadata
     }
@@ -197,9 +209,13 @@ export async function POST(request: NextRequest) {
     responseData.apiValidation = {
       expiresAt: activationCode.expiresAt.toISOString(),
       remainingTime: remainingTime,
+      inGracePeriod,
+      graceUntil: graceUntil ? graceUntil.toISOString() : null,
       message: remainingTime > 0
         ? `激活码原本将在 ${remainingDays} 天 ${remainingHours} 小时 ${remainingMinutes} 分钟后过期（现已激活）`
-        : '激活码已过期（但已成功激活）'
+        : inGracePeriod && graceUntil
+          ? `激活码已过期，处于宽限期内（宽限期至 ${graceUntil.toISOString()}），已成功激活`
+          : '激活码已过期（但已成功激活）'
     }
 
     // 异步触发卡密核销激活通知（Webhook + 告警邮件）

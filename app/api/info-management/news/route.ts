@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('创建动态失败:', error);
     return corsResponse(
-      { success: false, error: '创建动态失败' },
+      { success: false, error: `创建动态失败：${error instanceof Error ? error.message : '未知数据库错误'}` },
       { status: 500 },
       origin,
       userAgent

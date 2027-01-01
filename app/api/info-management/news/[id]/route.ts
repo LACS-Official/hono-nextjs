@@ -112,7 +112,7 @@ export async function PUT(
   } catch (error) {
     console.error('更新动态失败:', error);
     return corsResponse(
-      { success: false, error: '更新动态失败' },
+      { success: false, error: `更新动态失败：${error instanceof Error ? error.message : '未知数据库错误'}` },
       { status: 500 },
       origin,
       userAgent
@@ -165,7 +165,7 @@ export async function DELETE(
   } catch (error) {
     console.error('删除动态失败:', error);
     return corsResponse(
-      { success: false, error: '删除动态失败' },
+      { success: false, error: `删除动态失败：${error instanceof Error ? error.message : '未知数据库错误'}` },
       { status: 500 },
       origin,
       userAgent

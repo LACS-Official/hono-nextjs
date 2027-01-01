@@ -12,7 +12,8 @@ import {
   RefreshCw,
   ExternalLink,
   Loader2,
-  AppWindow
+  AppWindow,
+  Newspaper
 } from 'lucide-react'
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -141,6 +142,19 @@ interface SubSite {
   isActive: boolean
 }
 
+interface NewsArticle {
+  id: number
+  title: string
+  digest: string
+  cover: string
+  url: string
+  date: string
+  top: number
+  source: string
+  createdAt: string
+  updatedAt: string
+}
+
 // Zod Schemas
 const contactSchema = z.object({
   title: z.string().min(1, "请输入标题"),
@@ -184,6 +198,16 @@ const projectSchema = z.object({
   pLanguage: z.string().min(1, "请输入编程语言 (以逗号分隔)"),
 })
 
+const newsSchema = z.object({
+  title: z.string().min(1, "请输入动态标题"),
+  digest: z.string().optional(),
+  cover: z.string().optional(),
+  url: z.string().url("请输入有效的文章链接").or(z.string().min(1, "请输入文章链接")),
+  date: z.string().min(1, "请选择发布日期"),
+  source: z.string().optional(),
+  top: z.boolean().optional(),
+})
+
 export default function InfoManagementPage() {
   const { toast } = useToast()
   const [activeTab, setActiveTab] = useState('contact')
@@ -194,13 +218,15 @@ export default function InfoManagementPage() {
   const [mediaPlatformData, setMediaPlatformData] = useState<MediaPlatform[]>([])
   const [projectData, setProjectData] = useState<Project[]>([])
   const [subsiteData, setSubsiteData] = useState<SubSite[]>([])
-  
+  const [newsData, setNewsData] = useState<NewsArticle[]>([])
+
   const [loading, setLoading] = useState({
     contact: false,
     group: false,
     media: false,
     project: false,
-    subsite: false
+    subsite: false,
+    news: false
   })
 
   // 弹窗状态
@@ -227,6 +253,10 @@ export default function InfoManagementPage() {
   const projectForm = useForm<z.infer<typeof projectSchema>>({
     resolver: zodResolver(projectSchema) as any,
     defaultValues: { category: '', categoryName: '', title: '', description: '', platform: '', updateDate: '', link: '', icon: '', background: '', pLanguage: '' }
+  })
+  const newsForm = useForm<z.infer<typeof newsSchema>>({
+    resolver: zodResolver(newsSchema) as any,
+    defaultValues: { title: '', digest: '', cover: '', url: '', date: '', source: '微信公众号', top: false }
   })
 
   // ==================== 数据获取 ====================
@@ -295,6 +325,19 @@ export default function InfoManagementPage() {
     }
   }
 
+  const fetchNewsData = async () => {
+    setLoading(prev => ({ ...prev, news: true }))
+    try {
+      const response = await fetch('/api/info-management/news')
+      const result = await response.json()
+      if (result.success) setNewsData(result.data)
+    } catch (error) {
+      console.error('获取动态列表失败:', error)
+    } finally {
+      setLoading(prev => ({ ...prev, news: false }))
+    }
+  }
+
   // 初始化加载
   useEffect(() => {
     if (activeTab === 'contact') fetchContactData()
@@ -302,6 +345,7 @@ export default function InfoManagementPage() {
     else if (activeTab === 'media') fetchMediaPlatformData()
     else if (activeTab === 'project') fetchProjectData()
     else if (activeTab === 'subsite') fetchSubsiteData()
+    else if (activeTab === 'news') fetchNewsData()
   }, [activeTab])
 
   // ==================== 操作处理 ====================
@@ -333,10 +377,12 @@ export default function InfoManagementPage() {
     } else if (type === 'media') {
       mediaForm.reset({ ...data })
     } else if (type === 'project') {
-      projectForm.reset({ 
-        ...data, 
-        pLanguage: Array.isArray(data.pLanguage) ? data.pLanguage.join(', ') : data.pLanguage 
+      projectForm.reset({
+        ...data,
+        pLanguage: Array.isArray(data.pLanguage) ? data.pLanguage.join(', ') : data.pLanguage
       })
+    } else if (type === 'news') {
+      newsForm.reset({ ...data, top: !!data.top })
     }
     setEditModalOpen(true)
   }
@@ -347,6 +393,7 @@ export default function InfoManagementPage() {
     else if (type === 'group') groupForm.reset({ name: '', limit: '', groupNumber: '', qrcode: '', joinLink: '', analyticsEvent: '' })
     else if (type === 'media') mediaForm.reset({ name: '', logo: '', account: '', accountId: '', qrcode: '', qrcodeTitle: '', qrcodeDesc: '', link: '', analyticsEvent: '' })
     else if (type === 'project') projectForm.reset({ category: '', categoryName: '', title: '', description: '', platform: '', updateDate: '', link: '', icon: '', background: '', pLanguage: '' })
+    else if (type === 'news') newsForm.reset({ title: '', digest: '', cover: '', url: '', date: '', source: '微信公众号', top: false })
     setEditModalOpen(true)
   }
 
@@ -362,6 +409,7 @@ export default function InfoManagementPage() {
       else if (type === 'group') url = '/api/info-management/group-chats'
       else if (type === 'media') url = '/api/info-management/media-platforms'
       else if (type === 'project') url = '/api/info-management/projects'
+      else if (type === 'news') url = '/api/info-management/news'
 
       const finalUrl = isEdit ? `${url}/${data.id}` : url
       const method = isEdit ? 'PUT' : 'POST'
@@ -385,6 +433,7 @@ export default function InfoManagementPage() {
         else if (type === 'group') fetchGroupChatData()
         else if (type === 'media') fetchMediaPlatformData()
         else if (type === 'project') fetchProjectData()
+        else if (type === 'news') fetchNewsData()
       } else {
         toast({ variant: "destructive", title: "保存失败", description: result.error })
       }
@@ -404,6 +453,7 @@ export default function InfoManagementPage() {
       else if (type === 'group') url = `/api/info-management/group-chats/${id}`
       else if (type === 'media') url = `/api/info-management/media-platforms/${id}`
       else if (type === 'project') url = `/api/info-management/projects/${id}`
+      else if (type === 'news') url = `/api/info-management/news/${id}`
 
       const response = await fetch(url, { method: 'DELETE' })
       const result = await response.json()
@@ -413,6 +463,7 @@ export default function InfoManagementPage() {
         else if (type === 'group') fetchGroupChatData()
         else if (type === 'media') fetchMediaPlatformData()
         else if (type === 'project') fetchProjectData()
+        else if (type === 'news') fetchNewsData()
       }
     } catch (error) {
       toast({ variant: "destructive", title: "删除失败" })
@@ -434,7 +485,7 @@ export default function InfoManagementPage() {
 
       <PageHeader
         title="前台内容"
-        description="管理关于页展示的联系方式、群聊、媒体平台和项目信息"
+        description="管理关于页展示的联系方式、群聊、媒体平台、项目信息与官网动态"
         actions={
           <a href="/aboutus" target="_blank" rel="noreferrer">
             <Button variant="outline" size="sm" className="text-xs">
@@ -446,21 +497,22 @@ export default function InfoManagementPage() {
       />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="contact"><Contact className="h-4 w-4 mr-2" />联系方式</TabsTrigger>
           <TabsTrigger value="group"><Users className="h-4 w-4 mr-2" />群聊信息</TabsTrigger>
           <TabsTrigger value="media"><Globe className="h-4 w-4 mr-2" />媒体平台</TabsTrigger>
           <TabsTrigger value="project"><FolderKanban className="h-4 w-4 mr-2" />项目信息</TabsTrigger>
           <TabsTrigger value="subsite"><AppWindow className="h-4 w-4 mr-2" />分站展示</TabsTrigger>
+          <TabsTrigger value="news"><Newspaper className="h-4 w-4 mr-2" />动态管理</TabsTrigger>
         </TabsList>
 
         {/* 渲染内容 */}
-        {['contact', 'group', 'media', 'project', 'subsite'].map(tab => (
+        {['contact', 'group', 'media', 'project', 'subsite', 'news'].map(tab => (
           <TabsContent key={tab} value={tab} className="space-y-4">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                  <CardTitle>{tab === 'contact' ? '联系方式' : tab === 'group' ? '群聊' : tab === 'media' ? '媒体' : tab === 'project' ? '项目' : '分站'}管理</CardTitle>
+                  <CardTitle>{tab === 'contact' ? '联系方式' : tab === 'group' ? '群聊' : tab === 'media' ? '媒体' : tab === 'project' ? '项目' : tab === 'news' ? '动态' : '分站'}管理</CardTitle>
                 </div>
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" onClick={() => {
@@ -469,6 +521,7 @@ export default function InfoManagementPage() {
                     else if (tab === 'media') fetchMediaPlatformData()
                     else if (tab === 'project') fetchProjectData()
                     else if (tab === 'subsite') fetchSubsiteData()
+                    else if (tab === 'news') fetchNewsData()
                   }}>
                     <RefreshCw className={`h-4 w-4 ${loading[tab as keyof typeof loading] ? 'animate-spin' : ''}`} />
                   </Button>
@@ -481,27 +534,33 @@ export default function InfoManagementPage() {
                     <TableRow>
                       <TableHead>ID</TableHead>
                       <TableHead>{tab === 'project' ? '项目标题' : tab === 'contact' ? '标题' : '名称'}</TableHead>
-                      <TableHead>{tab === 'project' ? '分类' : tab === 'subsite' ? '网址域名' : '描述/信息'}</TableHead>
-                      <TableHead>{tab === 'subsite' ? '是否展示' : '更多信息'}</TableHead>
+                      <TableHead>{tab === 'project' ? '分类' : tab === 'subsite' ? '网址域名' : tab === 'news' ? '摘要' : '描述/信息'}</TableHead>
+                      <TableHead>{tab === 'subsite' ? '是否展示' : tab === 'news' ? '日期/状态' : '更多信息'}</TableHead>
                       <TableHead>{tab === 'subsite' ? '' : '操作'}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {loading[tab as keyof typeof loading] ? (
                       <TableRow><TableCell colSpan={5} className="text-center py-10"><Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
-                    ) : (tab === 'contact' ? contactData : tab === 'group' ? groupChatData : tab === 'media' ? mediaPlatformData : tab === 'project' ? projectData : subsiteData).length === 0 ? (
+                    ) : (tab === 'contact' ? contactData : tab === 'group' ? groupChatData : tab === 'media' ? mediaPlatformData : tab === 'project' ? projectData : tab === 'news' ? newsData : subsiteData).length === 0 ? (
                       <TableRow><TableCell colSpan={5} className="text-center py-10 text-muted-foreground">暂无数据</TableCell></TableRow>
-                    ) : (tab === 'contact' ? contactData : tab === 'group' ? groupChatData : tab === 'media' ? mediaPlatformData : tab === 'project' ? projectData : subsiteData).map((item: any) => (
+                    ) : (tab === 'contact' ? contactData : tab === 'group' ? groupChatData : tab === 'media' ? mediaPlatformData : tab === 'project' ? projectData : tab === 'news' ? newsData : subsiteData).map((item: any) => (
                       <TableRow key={item.id}>
                         <TableCell>{item.id}</TableCell>
                         <TableCell className="font-medium">{item.title || item.name}</TableCell>
-                        <TableCell className="max-w-[300px] truncate">{item.description || item.account || item.limit || item.domain}</TableCell>
+                        <TableCell className="max-w-[300px] truncate">{item.description || item.account || item.limit || item.domain || item.digest}</TableCell>
                         <TableCell>
                           {tab === 'contact' && <span>{item.info}</span>}
                           {tab === 'group' && <span>{item.groupNumber}</span>}
                           {tab === 'media' && <span>{item.accountId}</span>}
                           {tab === 'project' && <div className="flex flex-wrap gap-1">{item.pLanguage?.map((l: string, i: number) => <Badge key={i} variant="outline">{l}</Badge>)}</div>}
                           {tab === 'subsite' && <div onClick={(e) => e.stopPropagation()}><Switch checked={item.isShowInAboutUs} onCheckedChange={() => handleToggleSubsite(item.id, item.isShowInAboutUs)} /></div>}
+                          {tab === 'news' && (
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-xs">{item.date}</span>
+                              {item.top === 1 && <Badge>置顶</Badge>}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell>
                           {tab !== 'subsite' && (
@@ -528,7 +587,7 @@ export default function InfoManagementPage() {
       <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingItem?.data ? '编辑' : '新增'}{editingItem?.type === 'contact' ? '联系方式' : editingItem?.type === 'group' ? '群聊' : editingItem?.type === 'media' ? '媒体平台' : '项目'}</DialogTitle>
+            <DialogTitle>{editingItem?.data ? '编辑' : '新增'}{editingItem?.type === 'contact' ? '联系方式' : editingItem?.type === 'group' ? '群聊' : editingItem?.type === 'media' ? '媒体平台' : editingItem?.type === 'news' ? '动态' : '项目'}</DialogTitle>
           </DialogHeader>
           
           {editingItem?.type === 'contact' && (
@@ -660,6 +719,66 @@ export default function InfoManagementPage() {
                     <FormItem><FormLabel>主背景图 URL</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                   )} />
                 </div>
+                <Button type="submit" disabled={submitting} className="w-full">{submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}保存</Button>
+              </form>
+            </Form>
+          )}
+          {editingItem?.type === 'news' && (
+            <Form {...newsForm}>
+              <form onSubmit={newsForm.handleSubmit(onSave)} className="space-y-4">
+                <FormField control={newsForm.control} name="title" render={({ field }) => (
+                  <FormItem><FormLabel>动态标题</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={newsForm.control} name="digest" render={({ field }) => (
+                  <FormItem><FormLabel>摘要</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={newsForm.control} name="cover" render={({ field }) => (
+                  <FormItem><FormLabel>封面图 URL</FormLabel><FormControl><Input {...field} placeholder="微信公众号文章的封面地址" /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={newsForm.control} name="url" render={({ field }) => (
+                  <FormItem><FormLabel>文章链接</FormLabel><FormControl><Input {...field} placeholder="https://mp.weixin.qq.com/s/..." /></FormControl><FormMessage /></FormItem>
+                )} />
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField control={newsForm.control} name="date" render={({ field }) => (
+                    <FormItem>
+                      <div className="flex items-center justify-between">
+                        <FormLabel>发布日期</FormLabel>
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="h-auto p-0 text-xs text-primary hover:underline"
+                          onClick={() => {
+                            const d = new Date()
+                            const year = d.getFullYear()
+                            const month = String(d.getMonth() + 1).padStart(2, '0')
+                            const day = String(d.getDate()).padStart(2, '0')
+                            newsForm.setValue('date', `${year}-${month}-${day}`)
+                          }}
+                        >
+                          使用今天
+                        </Button>
+                      </div>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={newsForm.control} name="source" render={({ field }) => (
+                    <FormItem><FormLabel>来源</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                </div>
+                <FormField control={newsForm.control} name="top" render={({ field }) => (
+                  <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                    <div>
+                      <FormLabel>置顶展示</FormLabel>
+                      <p className="text-xs text-muted-foreground">开启后该动态将排在首页轮播与列表最前</p>
+                    </div>
+                    <FormControl>
+                      <Switch checked={!!field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                  </FormItem>
+                )} />
                 <Button type="submit" disabled={submitting} className="w-full">{submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}保存</Button>
               </form>
             </Form>

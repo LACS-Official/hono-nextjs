@@ -79,6 +79,20 @@ export const aboutUsInfo = pgTable("about_us_info", {
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
+// 官网动态表（工作室要闻/新闻，供官网首页轮播与新闻页读取）
+export const newsArticles = pgTable("news_articles", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  digest: text("digest").default(""),
+  cover: text("cover").default(""),
+  url: text("url").notNull(),
+  date: text("date").notNull(),
+  top: integer("top").default(0), // 1-置顶 0-普通
+  source: text("source").default("微信公众号"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
 // TypeScript 类型定义
 export type ContactInfo = typeof contactInfo.$inferSelect;
 export type NewContactInfo = typeof contactInfo.$inferInsert;
@@ -94,3 +108,6 @@ export type NewProject = typeof projectsList.$inferInsert;
 
 export type AboutUsInfo = typeof aboutUsInfo.$inferSelect;
 export type NewAboutUsInfo = typeof aboutUsInfo.$inferInsert;
+
+export type NewsArticle = typeof newsArticles.$inferSelect;
+export type NewNewsArticle = typeof newsArticles.$inferInsert;

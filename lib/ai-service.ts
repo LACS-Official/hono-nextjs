@@ -121,7 +121,7 @@ export async function chatCompletion(
         model: settings.model,
         messages: options.messages,
         temperature: options.temperature ?? 0.3,
-        max_tokens: options.maxTokens ?? 800,
+        max_tokens: options.maxTokens ?? 2048,
       }),
       signal: controller.signal,
     })
@@ -139,11 +139,28 @@ export async function chatCompletion(
       throw new Error('AI 返回了无法解析的响应（非 JSON），请检查接口地址是否为 OpenAI 兼容端点')
     }
 
-    const content = data?.choices?.[0]?.message?.content
-    if (typeof content !== 'string' || !content.trim()) {
-      throw new Error('AI 未返回有效内容（choices 为空），请更换模型后重试')
+    const choice = data?.choices?.[0]
+    const message = choice?.message
+    let content = typeof message?.content === 'string' ? message.content.trim() : ''
+
+    // 推理模型兼容（如 deepseek-flash / deepseek-reasoner）：
+    // 回答可能落在 reasoning_content，或因 max_tokens 不足被截断在思考阶段
+    if (!content && typeof message?.reasoning_content === 'string' && message.reasoning_content.trim()) {
+      const reasoning = message.reasoning_content.trim()
+      const reason = choice?.finish_reason
+      if (reason === 'length') {
+        console.warn('[AI Service] 推理内容因 max_tokens 截断，返回截断文本兜底')
+      }
+      content = reasoning
     }
-    return content.trim()
+
+    if (!content) {
+      const reason = choice?.finish_reason || 'unknown'
+      throw new Error(
+        `AI 未返回有效内容（finish_reason=${reason}）。若为推理模型请增大 max_tokens，或更换为非推理模型（如 deepseek-chat）后重试`
+      )
+    }
+    return content
   } catch (err: any) {
     if (err?.name === 'AbortError') {
       throw new Error(`AI 调用超时（${Math.round((options.timeoutMs || 60000) / 1000)} 秒）：服务商响应过慢或网络不通`)
@@ -162,8 +179,8 @@ export async function testAiConnection(settings: AiSettings): Promise<number> {
   const started = Date.now()
   const reply = await chatCompletion(settings, {
     messages: [{ role: 'user', content: '请只回复两个字：正常' }],
-    maxTokens: 16,
-    timeoutMs: 20000,
+    maxTokens: 1024,
+    timeoutMs: 30000,
   })
   if (!reply) throw new Error('AI 连接测试失败：服务返回了空响应')
   return Date.now() - started

@@ -44,6 +44,7 @@ const FIELDS: Array<{
     key: 'ai_model',
     label: '模型',
     placeholder: 'gpt-4o-mini / deepseek-chat / glm-4-flash',
+    hint: 'DeepSeek 常用：deepseek-chat（快）、deepseek-flash / deepseek-reasoner（推理模型，已兼容其思考输出）',
   },
 ]
 

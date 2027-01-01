@@ -219,8 +219,8 @@ export async function POST(request: NextRequest) {
           { role: 'user', content: `文章链接：${result.url}\n\n文章内容：\n${content}` },
         ],
         temperature: 0.2,
-        maxTokens: 500,
-        timeoutMs: 30000,
+        maxTokens: 2000,
+        timeoutMs: 60000,
       })
       const parsed = extractJsonFromAiReply(reply)
       if (parsed) {

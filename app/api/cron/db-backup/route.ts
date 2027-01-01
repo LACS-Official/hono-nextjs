@@ -25,16 +25,17 @@ export async function OPTIONS(request: NextRequest) {
 
 function backupSummary() {
   return {
-    description: '备份内容为当前活跃业务库 public 下全部表结构与数据（JSON + gzip + sha256）',
+    description: '备份内容为当前活跃业务库 public 下全部表结构与数据（JSON + gzip + sha256）；除首选存储外，同一份快照还会写入独立备库 public._lacs_db_backups 作为固定副本',
     storages: [
       'supabase-storage（推荐，需配置真正的 service_role 密钥 SUPABASE_SERVICE_ROLE_KEY）',
-      '独立备库 public._lacs_db_backups 表（无需额外密钥，与主库隔离存放，例如 Neon 备库）',
+      '独立备库 public._lacs_db_backups 表（每日备份固定写入，无需额外密钥，与主库隔离存放）',
       'local:backups/auto（仅非 Vercel 自建部署）',
     ],
     retention: '默认保留最近 14 份（可通过 DB_BACKUP_KEEP 调整）',
     schedule: {
       recommended: '每日一次；可直接复用 /api/cron/keep-alive 的定时任务（每日首次调用会自动备份一次）',
       standalone: 'curl -sS "https://<你的域名>/api/cron/db-backup?token=YOUR_CRON_SECRET"',
+      behaviorMerge: '用户行为统计合并：GET/POST /api/admin/db-behavior-merge（管理员鉴权）',
     },
   }
 }

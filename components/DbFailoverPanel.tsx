@@ -66,10 +66,46 @@ interface BackupRecord {
   sha256?: string
   storage?: 'supabase-storage' | 'backup-db' | 'local'
   location?: string
+  standbyMirror?: { ok: boolean; target?: string; error?: string }
   sourceHost?: string
   sourceDatabase?: string
   durationMs?: number
   error?: string
+}
+
+interface MergeTableSummary {
+  table: string
+  sourceRows: number
+  pendingRows: number
+  inserted: number
+  updated: number
+  skipped: number
+  deltaUsed: number
+  deltaLinked: number
+  notes: string[]
+}
+
+interface MergeResult {
+  dryRun: boolean
+  mergedAt: string
+  source: { id: string; name: string; host: string; database: string }
+  target: { id: string; name: string; host: string; database: string }
+  tables: MergeTableSummary[]
+  totals: {
+    sourceRows: number
+    pendingRows: number
+    inserted: number
+    updated: number
+    skipped: number
+    deltaUsed: number
+    deltaLinked: number
+  }
+}
+
+const TABLE_LABEL: Record<string, string> = {
+  software_usage: '软件使用统计',
+  device_connections: '设备连接统计',
+  behavior_stats: '行为汇总统计',
 }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -107,6 +143,12 @@ export default function DbFailoverPanel() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [restoreTarget, setRestoreTarget] = useState<BackupRecord | null>(null)
+  const [mergeResult, setMergeResult] = useState<MergeResult | null>(null)
+  const [mergeLoading, setMergeLoading] = useState<'preview' | 'merge' | null>(null)
+  const [mergeMessage, setMergeMessage] = useState('')
+  const [mergeError, setMergeError] = useState('')
+  const [mergeSourceId, setMergeSourceId] = useState('')
+  const [mergeTargetId, setMergeTargetId] = useState('')
 
   const load = useCallback(async (action: 'status' | 'probe' = 'status') => {
     setLoading(true)
@@ -152,9 +194,15 @@ export default function DbFailoverPanel() {
         throw new Error(json.error || json.data?.error || `备份失败 (HTTP ${res.status})`)
       }
       const rec: BackupRecord | undefined = json.data
+      const mirror = rec?.standbyMirror
+      const mirrorText = mirror
+        ? mirror.ok
+          ? `，已写入备用库 ${mirror.target || ''}`.trimEnd()
+          : `，备用库副本失败：${mirror.error || '未知错误'}`
+        : ''
       setBackupMessage(
         rec
-          ? `备份成功：${rec.tableCount ?? 0} 张表 / ${rec.rowCount ?? 0} 行，${formatBytes(rec.sizeBytes)}，位置 ${rec.location || '-'}`
+          ? `备份成功：${rec.tableCount ?? 0} 张表 / ${rec.rowCount ?? 0} 行，${formatBytes(rec.sizeBytes)}，位置 ${rec.location || '-'}${mirrorText}`
           : '备份成功'
       )
       // 备份后刷新历史
@@ -232,6 +280,63 @@ export default function DbFailoverPanel() {
       setSaving(false)
     }
   }, [])
+
+  const enabledCandidates = (status?.candidates || []).filter((c) => c.enabled)
+  const defaultTargetId =
+    [config?.primary || '', status?.activeId || ''].find(
+      (id) => id && enabledCandidates.some((c) => c.id === id)
+    ) || ''
+  const defaultSourceId = enabledCandidates.find((c) => c.id !== defaultTargetId)?.id || ''
+  const mergeSourceValue = mergeSourceId || defaultSourceId
+  const mergeTargetValue = mergeTargetId || defaultTargetId
+
+  const runMergeAction = useCallback(
+    async (action: 'preview' | 'merge') => {
+      if (action === 'merge') {
+        const src = enabledCandidates.find((c) => c.id === mergeSourceValue)
+        const dst = enabledCandidates.find((c) => c.id === mergeTargetValue)
+        const ok = window.confirm(
+          `确认把「${src?.name || mergeSourceValue}」的用户行为记录合并到「${dst?.name || mergeTargetValue}」？重复执行不会重复计数。`
+        )
+        if (!ok) return
+      }
+      setMergeLoading(action)
+      setMergeMessage('')
+      setMergeError('')
+      try {
+        const res = await fetch('/api/admin/db-behavior-merge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action,
+            sourceId: mergeSourceValue,
+            targetId: mergeTargetValue,
+          }),
+        })
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok || !json.success) throw new Error(json.error || `合并请求失败（HTTP ${res.status}）`)
+        const data = json.data as MergeResult
+        setMergeResult(data)
+        const t = data.totals
+        if (action === 'preview') {
+          setMergeMessage(
+            t.pendingRows > 0
+              ? `待合并 ${t.pendingRows} 条（新增 ${t.inserted} / 更新 ${t.updated}），使用次数 +${t.deltaUsed}，连接次数 +${t.deltaLinked}`
+              : '没有待合并的新记录'
+          )
+        } else {
+          setMergeMessage(
+            `已合并：新增 ${t.inserted} 条，更新 ${t.updated} 条，使用次数 +${t.deltaUsed}，连接次数 +${t.deltaLinked}`
+          )
+        }
+      } catch (e) {
+        setMergeError(String((e as Error)?.message || e))
+      } finally {
+        setMergeLoading(null)
+      }
+    },
+    [enabledCandidates, mergeSourceValue, mergeTargetValue]
+  )
 
   const bootstrapTone =
     status?.bootstrap?.status === 'failed'
@@ -454,7 +559,7 @@ export default function DbFailoverPanel() {
           <div>
             <div className="text-xs font-medium">数据自动备份</div>
             <div className="text-[11px] text-gray-500">
-              备份对象为当前活跃业务库（主库不可用时自动取健康备库）；面板自动任务每日首次调用时自动执行一次，也可手动立即备份（默认保留最近 14 份）。
+              备份对象为当前活跃业务库（主库不可用时自动取健康备库）；面板自动任务每日首次调用时自动执行一次，同时把同一份快照写入独立备库，也可手动立即备份（默认保留最近 14 份）。
             </div>
           </div>
           <button
@@ -517,6 +622,16 @@ export default function DbFailoverPanel() {
                       {b.storage === 'local' && (
                         <div className="text-[10px] text-amber-600">本地磁盘（非 Vercel 持久化，建议配置 SUPABASE_SERVICE_ROLE_KEY 使用云存储）</div>
                       )}
+                      {b.standbyMirror && (
+                        <div
+                          className={`max-w-[220px] truncate text-[10px] ${b.standbyMirror.ok ? 'text-emerald-600' : 'text-amber-600'}`}
+                          title={b.standbyMirror.error || b.standbyMirror.target || ''}
+                        >
+                          {b.standbyMirror.ok
+                            ? `备库副本：${b.standbyMirror.target || '已写入'}`
+                            : `备库副本失败：${b.standbyMirror.error || '未知错误'}`}
+                        </div>
+                      )}
                     </td>
                     <td className="px-2 py-1 whitespace-nowrap">
                       {b.status === 'success' ? (
@@ -568,6 +683,119 @@ export default function DbFailoverPanel() {
               loadBackupHistory()
             }}
           />
+        )}
+      </div>
+
+      {/* ---------------- 用户行为数据合并 ---------------- */}
+      <div className="mt-4 border-t border-gray-200 pt-3 dark:border-white/10">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-medium">用户行为数据合并</div>
+            <div className="text-[11px] text-gray-500">
+              把备用库在故障转移期间写入的软件使用、设备连接与行为汇总记录合并到主库；按设备与统计周期匹配，累加次数，重复执行不重复计数。
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => runMergeAction('preview')}
+              disabled={mergeLoading !== null || enabledCandidates.length < 2}
+              className="rounded border px-3 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:hover:bg-white/10"
+            >
+              {mergeLoading === 'preview' ? '检查中…' : '预览待合并'}
+            </button>
+            <button
+              type="button"
+              onClick={() => runMergeAction('merge')}
+              disabled={mergeLoading !== null || enabledCandidates.length < 2}
+              className="rounded bg-gray-900 px-3 py-1 text-xs text-white hover:bg-gray-800 disabled:opacity-50 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+            >
+              {mergeLoading === 'merge' ? '合并中…' : '合并到主库'}
+            </button>
+          </div>
+        </div>
+
+        {enabledCandidates.length < 2 ? (
+          <div className="rounded bg-gray-50 p-2 text-[11px] text-gray-500 dark:bg-white/5">
+            当前只有 1 个已启用的业务数据库，没有可合并的备用库。
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <label className="flex items-center gap-1">
+              来源库
+              <select
+                value={mergeSourceValue}
+                onChange={(e) => setMergeSourceId(e.target.value)}
+                className="rounded border px-1.5 py-0.5 text-[11px] dark:bg-transparent"
+              >
+                {enabledCandidates
+                  .filter((c) => c.id !== mergeTargetValue)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <span className="text-gray-400">→</span>
+            <label className="flex items-center gap-1">
+              目标库
+              <select
+                value={mergeTargetValue}
+                onChange={(e) => setMergeTargetId(e.target.value)}
+                className="rounded border px-1.5 py-0.5 text-[11px] dark:bg-transparent"
+              >
+                {enabledCandidates
+                  .filter((c) => c.id !== mergeSourceValue)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          </div>
+        )}
+
+        {mergeMessage && <div className="mt-2 text-xs text-green-700">{mergeMessage}</div>}
+        {mergeError && <div className="mt-2 text-xs text-red-600">{mergeError}</div>}
+
+        {mergeResult && (
+          <div className="mt-2 overflow-auto rounded border border-gray-200 dark:border-white/10">
+            <table className="w-full text-left text-[11px]">
+              <thead className="bg-gray-50 text-gray-600 dark:bg-white/5 dark:text-gray-300">
+                <tr>
+                  <th className="px-2 py-1">表</th>
+                  <th className="px-2 py-1">源记录</th>
+                  <th className="px-2 py-1">{mergeResult.dryRun ? '待合并' : '已处理'}</th>
+                  <th className="px-2 py-1">新增</th>
+                  <th className="px-2 py-1">更新</th>
+                  <th className="px-2 py-1">跳过</th>
+                  <th className="px-2 py-1">使用次数</th>
+                  <th className="px-2 py-1">连接次数</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mergeResult.tables.map((t) => (
+                  <tr key={t.table} className="border-t border-gray-100 dark:border-white/5">
+                    <td className="px-2 py-1 whitespace-nowrap">
+                      {TABLE_LABEL[t.table] || t.table}
+                      {t.notes.length > 0 && (
+                        <div className="text-[10px] text-amber-600">{t.notes.join('；')}</div>
+                      )}
+                    </td>
+                    <td className="px-2 py-1">{t.sourceRows}</td>
+                    <td className="px-2 py-1">{t.pendingRows}</td>
+                    <td className="px-2 py-1">{t.inserted}</td>
+                    <td className="px-2 py-1">{t.updated}</td>
+                    <td className="px-2 py-1">{t.skipped}</td>
+                    <td className="px-2 py-1">{t.deltaUsed > 0 ? `+${t.deltaUsed}` : '—'}</td>
+                    <td className="px-2 py-1">{t.deltaLinked > 0 ? `+${t.deltaLinked}` : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

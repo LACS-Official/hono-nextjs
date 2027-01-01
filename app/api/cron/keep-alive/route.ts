@@ -368,7 +368,7 @@ export async function GET(request: NextRequest) {
         queryCommand: `curl -sS "${protocol}://${host}/api/cron/keep-alive?token=${secretHint}"`,
         crontabExample: `0 */6 * * * curl -sS -H "Authorization: Bearer ${secretHint}" "${protocol}://${host}/api/cron/keep-alive" >> /var/log/supabase-keepalive.log 2>&1`,
         verifyAlertChannel: `在 URL 后追加 ?alert=1 可主动推送一条测试告警，验证 Webhook 通道是否正常。`,
-        backupControls: `?backup=0 跳过自动备份；?backup=1 立即强制执行一次备份；也可单独定时调用 /api/cron/db-backup。`,
+        backupControls: `?backup=0 跳过自动备份；?backup=1 立即强制执行一次备份；每日备份除首选存储外会同步写入独立备库；也可单独定时调用 /api/cron/db-backup。`,
         auditRetention: `审计日志（system_settings_audit_log）保留 30 天，每次调用本端点都会自动删除超期记录。`,
       },
       ...(authResult.notice ? { notice: authResult.notice } : {}),

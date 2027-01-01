@@ -10,6 +10,8 @@
  *     3) Supabase 系统设置库的备份表 public._lacs_db_backups（仅存放备份快照，不参与业务读写）
  *     4) 本地磁盘 backups/auto（仅非 Vercel 的自建/1Panel 部署可用）
  * - 历史记录：写入 system_settings.db_backup_history（JSON 数组，最多 30 条）
+ * - 备用库副本：除首次成功写入的存储位置外，还会把同一份快照再写入独立备库 public._lacs_db_backups
+ *   （触发源不是恢复前快照时），保证「主库数据每日备份到备用库」始终成立
  * - 定时策略：由 /api/cron/keep-alive 每次调用时检查「今日是否已成功备份」，
  *   若未备份则自动执行一次（无需额外配置定时任务）；也可单独通过 /api/cron/db-backup 调度/手动触发。
  */
@@ -45,6 +47,8 @@ export interface DbBackupRecord {
   sha256?: string
   storage?: 'supabase-storage' | 'backup-db' | 'local'
   location?: string
+  /** 备用库副本写入结果（同一份快照额外写入独立备库 _lacs_db_backups） */
+  standbyMirror?: { ok: boolean; target?: string; error?: string }
   sourceHost?: string
   sourceDatabase?: string
   durationMs?: number
@@ -469,6 +473,8 @@ export async function runDatabaseBackup(
 
     const rest = getSupabaseRestConfig()
     const serviceKey = storageServiceKey()
+    let storedVia: 'storage' | 'standby-db' | 'settings-db' | 'local' | null = null
+    let standbyName = ''
     if (rest && serviceKey) {
       const uploadRest = { url: rest.url, key: serviceKey }
       try {
@@ -477,6 +483,7 @@ export async function runDatabaseBackup(
         record.location = `supabase-storage:${STORAGE_BUCKET}/${filename}`
         await pruneStorageBackups(uploadRest)
         stored = true
+        storedVia = 'storage'
       } catch (uploadErr) {
         storageErrors.push(`Supabase Storage: ${String((uploadErr as Error)?.message || uploadErr).slice(0, 160)}`)
       }
@@ -488,6 +495,8 @@ export async function runDatabaseBackup(
         record.storage = 'backup-db'
         record.location = `backup-db:${info.name}/_lacs_db_backups/${filename}`
         stored = true
+        storedVia = 'standby-db'
+        standbyName = info.name
       } catch (dbErr) {
         storageErrors.push(`备库存储: ${String((dbErr as Error)?.message || dbErr).slice(0, 160)}`)
       }
@@ -499,6 +508,7 @@ export async function runDatabaseBackup(
         record.storage = 'backup-db'
         record.location = `backup-db:${info.name}/_lacs_db_backups/${filename}`
         stored = true
+        storedVia = 'settings-db'
       } catch (settingsErr) {
         storageErrors.push(`Supabase 备份存储: ${String((settingsErr as Error)?.message || settingsErr).slice(0, 160)}`)
       }
@@ -510,6 +520,7 @@ export async function runDatabaseBackup(
         record.storage = 'local'
         record.location = `local:backups/auto/${filename}`
         stored = true
+        storedVia = 'local'
       } catch (localErr) {
         storageErrors.push(`本地磁盘: ${String((localErr as Error)?.message || localErr).slice(0, 160)}`)
       }
@@ -520,6 +531,25 @@ export async function runDatabaseBackup(
         `没有可用的备份存储目标（${storageErrors.join(' ; ') || '未配置任何目标'}）。` +
           '请在环境变量配置真正的 SUPABASE_SERVICE_ROLE_KEY 以启用 Supabase Storage，或配置第二个可连接的独立业务备库存放备份，或确保 SYSTEM_SETTINGS_DATABASE_URL 可用。'
       )
+    }
+
+    // 备份已落在其它位置时，再向独立备库写入同一份快照作为固定副本；
+    // 备库副本失败不影响本次备份结果，只在记录中标注。
+    const isPreRestore = trigger === 'pre-restore'
+    if (!isPreRestore) {
+      if (storedVia === 'standby-db') {
+        record.standbyMirror = { ok: true, target: standbyName }
+      } else {
+        try {
+          const info = await saveToBackupDb(writeParams)
+          record.standbyMirror = { ok: true, target: info.name }
+        } catch (mirrorErr) {
+          record.standbyMirror = {
+            ok: false,
+            error: String((mirrorErr as Error)?.message || mirrorErr).slice(0, 160),
+          }
+        }
+      }
     }
 
     record.status = 'success'

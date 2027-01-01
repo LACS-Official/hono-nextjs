@@ -8,6 +8,7 @@ import { SettingCard } from './setting-ui'
 import McpCard from './mcp-card'
 import GithubCard from './github-card'
 import AutoTaskCard from './auto-task-card'
+import AiCard from './ai-card'
 
 export default function IntegrationsTab() {
   return (
@@ -25,6 +26,8 @@ export default function IntegrationsTab() {
       </SettingCard>
 
       <AutoTaskCard />
+
+      <AiCard />
 
       <McpCard />
 

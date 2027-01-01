@@ -13,7 +13,8 @@ import {
   ExternalLink,
   Loader2,
   AppWindow,
-  Newspaper
+  Newspaper,
+  Sparkles
 } from 'lucide-react'
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -74,6 +75,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { PageHeader } from '@/components/PageHeader'
 
@@ -259,6 +261,55 @@ export default function InfoManagementPage() {
     defaultValues: { title: '', digest: '', cover: '', url: '', date: '', source: '微信公众号', top: false }
   })
 
+  // 公众号文章链接解析（自动填充标题/摘要/封面等）
+  const [parseUrl, setParseUrl] = useState('')
+  const [parsing, setParsing] = useState(false)
+
+  const handleParseArticle = async () => {
+    const link = parseUrl.trim()
+    if (!link) {
+      toast({ variant: 'destructive', title: '解析失败', description: '请输入公众号文章链接后再解析' })
+      return
+    }
+    setParsing(true)
+    try {
+      const res = await fetch('/api/info-management/news/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: link }),
+      })
+      const result = await res.json()
+      if (result?.success && result?.data) {
+        const d = result.data
+        newsForm.reset({
+          title: d.title || '',
+          digest: d.digest || '',
+          cover: d.cover || '',
+          url: d.url || link,
+          date: d.date || '',
+          source: d.source || '微信公众号',
+          top: false,
+        })
+        if (!d.date) {
+          const t = new Date()
+          newsForm.setValue('date', `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`)
+        }
+        toast({
+          title: '解析成功',
+          description: result.warning
+            ? `字段已回填${result.aiUsed ? '（AI 提炼摘要）' : ''}。注意：${result.warning}`
+            : `字段已回填${result.aiUsed ? '（AI 提炼摘要）' : ''}，请确认后保存`,
+        })
+      } else {
+        toast({ variant: 'destructive', title: '解析失败', description: result?.error || '未知错误，请稍后重试' })
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: '解析失败', description: err?.message || '请求异常，请稍后重试' })
+    } finally {
+      setParsing(false)
+    }
+  }
+
   // ==================== 数据获取 ====================
   const fetchContactData = async () => {
     setLoading(prev => ({ ...prev, contact: true }))
@@ -383,6 +434,7 @@ export default function InfoManagementPage() {
       })
     } else if (type === 'news') {
       newsForm.reset({ ...data, top: !!data.top })
+      setParseUrl(data?.url || '')
     }
     setEditModalOpen(true)
   }
@@ -393,7 +445,7 @@ export default function InfoManagementPage() {
     else if (type === 'group') groupForm.reset({ name: '', limit: '', groupNumber: '', qrcode: '', joinLink: '', analyticsEvent: '' })
     else if (type === 'media') mediaForm.reset({ name: '', logo: '', account: '', accountId: '', qrcode: '', qrcodeTitle: '', qrcodeDesc: '', link: '', analyticsEvent: '' })
     else if (type === 'project') projectForm.reset({ category: '', categoryName: '', title: '', description: '', platform: '', updateDate: '', link: '', icon: '', background: '', pLanguage: '' })
-    else if (type === 'news') newsForm.reset({ title: '', digest: '', cover: '', url: '', date: '', source: '微信公众号', top: false })
+    else if (type === 'news') { newsForm.reset({ title: '', digest: '', cover: '', url: '', date: '', source: '微信公众号', top: false }); setParseUrl('') }
     setEditModalOpen(true)
   }
 
@@ -726,6 +778,31 @@ export default function InfoManagementPage() {
           {editingItem?.type === 'news' && (
             <Form {...newsForm}>
               <form onSubmit={newsForm.handleSubmit(onSave)} className="space-y-4">
+                {/* 公众号文章链接解析：自动填充下方字段 */}
+                <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
+                  <Label className="text-sm">从链接解析</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={parseUrl}
+                      onChange={(e) => setParseUrl(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          handleParseArticle()
+                        }
+                      }}
+                      placeholder="粘贴公众号文章链接，如 https://mp.weixin.qq.com/s/..."
+                      autoComplete="off"
+                    />
+                    <Button type="button" variant="outline" onClick={handleParseArticle} disabled={parsing} className="shrink-0">
+                      {parsing ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Sparkles className="h-4 w-4 mr-1.5" />}
+                      解析
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    解析后自动填充标题、摘要、封面与日期；摘要提炼由 AI 完成（可在「系统设置 → 集成服务 → AI 服务」配置）。解析失败时会给出具体原因，可改手动填写。
+                  </p>
+                </div>
                 <FormField control={newsForm.control} name="title" render={({ field }) => (
                   <FormItem><FormLabel>动态标题</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                 )} />

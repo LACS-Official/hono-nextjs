@@ -2,7 +2,7 @@
 
 /**
  * 图床服务设置卡片（CloudFlare ImgBed）
- * 配置存 system_settings（category=imgbed）：imgbed_base_url / imgbed_token
+ * 配置存 system_settings（category=imgbed）：imgbed_base_url / imgbed_token / imgbed_default_folder
  * 官网动态封面转存、软件图标上传等均使用此配置；支持保存前/保存后的上传测试。
  */
 
@@ -17,9 +17,14 @@ import { SettingCard } from './setting-ui'
 interface ImgbedConfig {
   imgbed_base_url: string
   imgbed_token: string
+  imgbed_default_folder: string
 }
 
-const DEFAULTS: ImgbedConfig = { imgbed_base_url: 'https://cfbed.sanyue.de', imgbed_token: '' }
+const DEFAULTS: ImgbedConfig = {
+  imgbed_base_url: 'https://cfbed.sanyue.de',
+  imgbed_token: '',
+  imgbed_default_folder: '',
+}
 
 export default function ImgbedCard() {
   const { toast } = useToast()
@@ -87,11 +92,16 @@ export default function ImgbedCard() {
     setSaving(true)
     let lastError: string | null = null
     try {
-      for (const key of ['imgbed_base_url', 'imgbed_token'] as const) {
+      const labels: Record<keyof ImgbedConfig, string> = {
+        imgbed_base_url: '部署地址',
+        imgbed_token: '访问令牌',
+        imgbed_default_folder: '默认上传路径',
+      }
+      for (const key of ['imgbed_base_url', 'imgbed_token', 'imgbed_default_folder'] as const) {
         try {
           await saveSetting(key, config[key])
         } catch (err: any) {
-          lastError = `${key === 'imgbed_base_url' ? '接口地址' : 'Token'}：${err?.message || '保存失败'}`
+          lastError = `${labels[key]}：${err?.message || '保存失败'}`
         }
       }
       if (lastError) {
@@ -115,13 +125,15 @@ export default function ImgbedCard() {
         body: JSON.stringify({
           baseUrl: config.imgbed_base_url || undefined,
           token: config.imgbed_token || undefined,
+          defaultFolder: config.imgbed_default_folder,
         }),
       })
       const json = await res.json()
       if (json?.success) {
+        const folder = json.data?.uploadFolder ? ` · 目录 ${json.data.uploadFolder}` : ''
         setTestResult({
           ok: true,
-          message: `上传测试成功 · ${json.data.latencyMs} ms · 已写入测试目录（不影响业务数据）`,
+          message: `上传测试成功 · ${json.data.latencyMs} ms${folder}（不影响业务数据）`,
         })
       } else {
         setTestResult({ ok: false, message: json?.error || '上传测试失败' })
@@ -172,6 +184,20 @@ export default function ImgbedCard() {
               onChange={(e) => setConfig((prev) => ({ ...prev, imgbed_token: e.target.value }))}
             />
             <p className="text-xs text-muted-foreground">未填写时回退使用服务器环境变量 IMGBED_TOKEN</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="imgbed-default-folder" className="text-sm">
+              默认上传路径
+            </Label>
+            <Input
+              id="imgbed-default-folder"
+              value={config.imgbed_default_folder}
+              placeholder="如 lacs（留空则上传到图床根目录）"
+              onChange={(e) => setConfig((prev) => ({ ...prev, imgbed_default_folder: e.target.value }))}
+            />
+            <p className="text-xs text-muted-foreground">
+              作为所有上传的统一目录前缀，业务子目录（如 news-covers）置于其下；留空保持不变
+            </p>
           </div>
 
           {testResult && (

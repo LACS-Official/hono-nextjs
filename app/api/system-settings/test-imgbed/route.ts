@@ -1,14 +1,14 @@
 /**
  * 图床上传测试
  * POST /api/system-settings/test-imgbed
- * body 可选：{ baseUrl?, token? } —— 传入则用传入值测试（保存前测试），
- * 未传则读取已保存的图床设置。上传一张 1x1 PNG 到 imgbed-test 目录验证链路。
+ * body 可选：{ baseUrl?, token?, defaultFolder? } —— 传入则用传入值测试（保存前测试），
+ * 未传则读取已保存的图床设置。上传一张 1x1 PNG 到 {默认路径}/imgbed-test 目录验证链路。
  */
 
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateRequest, isAuthorizedAdmin } from '@/lib/auth'
 import { handleOptions } from '@/lib/cors'
-import { getImgbedSettings } from '@/lib/imgbed-config'
+import { getImgbedSettings, joinUploadFolder } from '@/lib/imgbed-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,12 +33,13 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  let override: { baseUrl?: string; token?: string } = {}
+  let override: { baseUrl?: string; token?: string; defaultFolder?: string } = {}
   try {
     const body = await request.json()
     override = {
       ...(body?.baseUrl ? { baseUrl: String(body.baseUrl).trim() } : {}),
       ...(body?.token ? { token: String(body.token).trim() } : {}),
+      ...(body?.defaultFolder !== undefined ? { defaultFolder: String(body.defaultFolder) } : {}),
     }
   } catch {
     override = {}
@@ -47,6 +48,8 @@ export async function POST(request: NextRequest) {
   const saved = await getImgbedSettings()
   const baseUrl = (override.baseUrl || saved.baseUrl).replace(/\/+$/, '')
   const token = override.token || saved.token
+  const defaultFolder = override.defaultFolder !== undefined ? joinUploadFolder(override.defaultFolder) : saved.defaultFolder
+  const uploadFolder = joinUploadFolder(defaultFolder, 'imgbed-test')
 
   if (!/^https?:\/\//i.test(baseUrl)) {
     return NextResponse.json(
@@ -65,7 +68,7 @@ export async function POST(request: NextRequest) {
   try {
     const formData = new FormData()
     formData.append('file', new Blob([new Uint8Array(TINY_PNG)], { type: 'image/png' }), 'imgbed-test.png')
-    formData.append('uploadFolder', 'imgbed-test')
+    if (uploadFolder) formData.append('uploadFolder', uploadFolder)
 
     const res = await fetch(`${baseUrl}/upload`, {
       method: 'POST',
@@ -94,7 +97,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
-    return NextResponse.json({ success: true, data: { latencyMs: latency, baseUrl } })
+    return NextResponse.json({ success: true, data: { latencyMs: latency, baseUrl, uploadFolder } })
   } catch (err: any) {
     if (err?.name === 'AbortError' || String(err?.message).includes('timeout')) {
       return NextResponse.json({ success: false, error: '上传测试超时：图床服务响应过慢或网络不通' }, { status: 400 })

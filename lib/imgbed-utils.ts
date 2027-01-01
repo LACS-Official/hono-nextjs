@@ -55,9 +55,11 @@ export async function uploadToImgBed(
 
     const result = await response.json();
 
-    // 代理返回的结果格式与直接调用一致
+    // 代理返回的结果格式与直接调用一致；baseUrl 从响应头取，未配置时回退默认地址
+    const baseUrl = (response.headers.get('X-ImgBed-Base-Url') || IMGBED_BASE_URL).replace(/\/+$/, '');
     if (Array.isArray(result) && result.length > 0 && result[0].src) {
-      return `${IMGBED_BASE_URL}${result[0].src}`;
+      const src = String(result[0].src);
+      return /^https?:\/\//i.test(src) ? src : `${baseUrl}${src.startsWith('/') ? '' : '/'}${src}`;
     } else {
       console.error('ImgBed 响应格式异常:', result);
       throw new Error('解析上传结果失败');

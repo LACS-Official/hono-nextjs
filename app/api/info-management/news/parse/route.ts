@@ -11,7 +11,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authenticateRequest, isAuthorizedAdmin } from '@/lib/auth'
 import { handleOptions } from '@/lib/cors'
 import { getAiSettings, chatCompletion, extractJsonFromAiReply } from '@/lib/ai-service'
-import { getImgbedSettings } from '@/lib/imgbed-config'
+import { getImgbedSettings, joinUploadFolder } from '@/lib/imgbed-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -163,7 +163,8 @@ async function rehostWechatCover(cover: string): Promise<{ url: string; error?: 
     const ext = (cover.match(/\.(jpe?g|png|webp|gif)(?=$|\?)/i)?.[1] || 'jpg').toLowerCase()
     const formData = new FormData()
     formData.append('file', new Blob([new Uint8Array(buf)], { type: `image/${ext === 'jpg' ? 'jpeg' : ext}` }), `wechat-cover.${ext}`)
-    formData.append('uploadFolder', 'news-covers')
+    const uploadFolder = joinUploadFolder(imgbed.defaultFolder, 'news-covers')
+    if (uploadFolder) formData.append('uploadFolder', uploadFolder)
 
     const uploadRes = await fetch(`${bedBase}/upload`, {
       method: 'POST',

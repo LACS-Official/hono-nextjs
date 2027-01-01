@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRequest, isAuthorizedAdmin } from '@/lib/auth';
 import { handleOptions, validateApiKeyWithExpiration } from '@/lib/cors';
+import { getImgbedSettings } from '@/lib/imgbed-config';
 
 // OPTIONS 方法处理 CORS 预检请求
 export async function OPTIONS(request: NextRequest) {
@@ -23,14 +24,16 @@ export async function POST(request: NextRequest) {
     }
     const { searchParams } = new URL(request.url);
     const formData = await request.formData();
-    
-    const IMGBED_BASE_URL = 'https://cfbed.sanyue.de';
+
+    // 图床地址与令牌：system_settings（category=imgbed）优先，回退环境变量
+    const imgbed = await getImgbedSettings();
+    const IMGBED_BASE_URL = imgbed.baseUrl;
     const uploadUrl = new URL(`${IMGBED_BASE_URL}/upload`);
-    
+
     // Forward query parameters
     searchParams.forEach((value, key) => {
       uploadUrl.searchParams.append(key, value);
-      // Also try appending to formData if not already there, 
+      // Also try appending to formData if not already there,
       // as some servers might expect these in the body
       if (!formData.has(key)) {
         formData.append(key, value);
@@ -39,8 +42,8 @@ export async function POST(request: NextRequest) {
 
     console.log(`Proxying upload to: ${uploadUrl.toString()}`);
 
-    // Get token from private environment variable
-    const token = process.env.IMGBED_TOKEN;
+    // 数据库令牌优先，环境变量回退
+    const token = imgbed.token || process.env.IMGBED_TOKEN;
     const headers: Record<string, string> = {};
     if (token) {
       headers['Authorization'] = token.startsWith('Bearer ') ? token : `Bearer ${token}`;

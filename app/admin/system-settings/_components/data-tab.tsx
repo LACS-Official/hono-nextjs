@@ -54,6 +54,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { useSettings, CATEGORY_LABELS, type SystemSetting } from './settings-context'
 import { SettingCard, SettingRow, RowGroup, SavedHint, Notice } from './setting-ui'
+import DbFailoverPanel from '@/components/DbFailoverPanel'
 
 function NetworkCard() {
   const { appConfig, updateConfig, persistSettingItem } = useSettings()
@@ -662,6 +663,17 @@ function RawSettingsCard() {
 export default function DataTab() {
   return (
     <div className="space-y-5">
+      {/* 多数据库自动故障转移：核心运维面板，占满整行 */}
+      <SettingCard
+        icon={RefreshCw}
+        tone="blue"
+        title="多数据库自动故障转移"
+        description="主库 402 / 断连自动切换备库，恢复后自动回切；Supabase 仅用于 Auth 与系统设置，不参与业务数据"
+        contentClassName="p-4"
+      >
+        <DbFailoverPanel />
+      </SettingCard>
+
       <div className="grid grid-cols-1 gap-5 items-start xl:grid-cols-2">
         <NetworkCard />
         <MaintenanceCard />

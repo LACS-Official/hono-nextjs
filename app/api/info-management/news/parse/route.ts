@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authenticateRequest, isAuthorizedAdmin } from '@/lib/auth'
 import { handleOptions } from '@/lib/cors'
 import { getAiSettings, chatCompletion, extractJsonFromAiReply } from '@/lib/ai-service'
+import { getImgbedSettings } from '@/lib/imgbed-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -111,7 +112,6 @@ function isValidDate(s: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(s)
 }
 
-const IMGBED_BASE_URL = 'https://cfbed.sanyue.de'
 // 微信图片代理路由的公网地址（honoapi 生产域名）
 const WECHAT_IMAGE_PROXY_BASE = (process.env.WECHAT_IMAGE_PROXY_BASE || 'https://api-g.lacs.cc/api').replace(/\/+$/, '')
 
@@ -119,7 +119,6 @@ const WECHAT_IMAGE_PROXY_BASE = (process.env.WECHAT_IMAGE_PROXY_BASE || 'https:/
 function wechatProxyUrl(cover: string): string {
   return `${WECHAT_IMAGE_PROXY_BASE}/wechat-image?url=${encodeURIComponent(cover)}`
 }
-
 /**
  * 微信 CDN 图片防盗链：mmbiz.qpic.cn 外链到站外会显示"未经允许不可引用"占位图。
  * 优先转存到自有图床（永久外链）；图床不可用时降级为 /api/wechat-image 代理 URL。
@@ -134,9 +133,12 @@ async function rehostWechatCover(cover: string): Promise<{ url: string; error?: 
     // 降级路径始终可用：本站代理路由
     const proxyUrl = wechatProxyUrl(cover)
 
-    const token = process.env.IMGBED_TOKEN
+    // 图床配置：system_settings（category=imgbed）优先，环境变量回退
+    const imgbed = await getImgbedSettings()
+    const token = imgbed.token
+    const bedBase = imgbed.baseUrl
     if (!token) {
-      return { url: proxyUrl, error: '未配置 IMGBED_TOKEN，已使用站内代理展示封面（配置有效图床后可获永久外链）' }
+      return { url: proxyUrl, error: '图床令牌未配置（可在「系统设置 → 服务与集成 → 图床服务」填写），已使用站内代理展示封面' }
     }
 
     const controller = new AbortController()
@@ -163,7 +165,7 @@ async function rehostWechatCover(cover: string): Promise<{ url: string; error?: 
     formData.append('file', new Blob([new Uint8Array(buf)], { type: `image/${ext === 'jpg' ? 'jpeg' : ext}` }), `wechat-cover.${ext}`)
     formData.append('uploadFolder', 'news-covers')
 
-    const uploadRes = await fetch(`${IMGBED_BASE_URL}/upload`, {
+    const uploadRes = await fetch(`${bedBase}/upload`, {
       method: 'POST',
       headers: { Authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}` },
       body: formData,
@@ -177,7 +179,7 @@ async function rehostWechatCover(cover: string): Promise<{ url: string; error?: 
     if (!src) {
       return { url: proxyUrl, error: '图床返回格式异常，已改用站内代理' }
     }
-    return { url: `${IMGBED_BASE_URL}${src}` }
+    return { url: `${bedBase}${src}` }
   } catch (err: any) {
     if (err?.name === 'AbortError') return { url: wechatProxyUrl(cover), error: '下载封面超时（15 秒），已改用站内代理' }
     return { url: wechatProxyUrl(cover), error: `封面转存失败（${err?.message || '未知错误'}），已改用站内代理` }

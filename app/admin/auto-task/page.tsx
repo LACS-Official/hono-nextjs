@@ -11,6 +11,9 @@ interface AutoTaskRun {
   at: string
   durationMs: number
   success: boolean
+  task?: 'panel' | 'db-backup'
+  trigger?: 'auto' | 'manual'
+  authType?: string
   probesOk?: number
   probesTotal?: number
   failoverActiveName?: string | null
@@ -20,6 +23,16 @@ interface AutoTaskRun {
   auditDeleted?: number
   expiryNotified?: number
   error?: string
+}
+
+const TASK_LABEL: Record<string, string> = {
+  panel: '面板自动任务',
+  'db-backup': '数据库备份',
+}
+
+const TRIGGER_LABEL: Record<string, string> = {
+  auto: '自动运行',
+  manual: '手动执行',
 }
 
 export default function AutoTaskPage() {
@@ -46,6 +59,18 @@ export default function AutoTaskPage() {
 
   useEffect(() => {
     load()
+    // 自动运行（外部定时任务）产生的新记录定时拉取，页面打开期间无需手动刷新
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') load(true)
+    }, 20000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load(true)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [load])
 
   const runNow = useCallback(async () => {
@@ -80,7 +105,7 @@ export default function AutoTaskPage() {
     <div className="space-y-5">
       <PageHeader
         title="面板自动任务"
-        description="Supabase 保活探测、故障转移探测、每日备份与审计日志清理；最近 30 次执行记录"
+        description="Supabase 保活探测、故障转移探测、每日备份与审计日志清理；定时任务自动运行与后台手动执行都会记录在这里（最近 30 次）"
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => load()} disabled={loading}>
@@ -106,6 +131,8 @@ export default function AutoTaskPage() {
             <thead className="bg-muted/50 text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 font-medium">时间</th>
+                <th className="px-3 py-2 font-medium">任务</th>
+                <th className="px-3 py-2 font-medium">触发方式</th>
                 <th className="px-3 py-2 font-medium">结果</th>
                 <th className="px-3 py-2 font-medium">耗时</th>
                 <th className="px-3 py-2 font-medium">探针</th>
@@ -121,6 +148,16 @@ export default function AutoTaskPage() {
                 <tr key={h.id || `${h.at}-${idx}`} className="border-t border-border/60 align-top">
                   <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
                     {new Date(h.at).toLocaleString('zh-CN')}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2">{TASK_LABEL[h.task || 'panel'] || h.task || '面板自动任务'}</td>
+                  <td className="whitespace-nowrap px-3 py-2">
+                    {h.trigger ? (
+                      <span className={h.trigger === 'auto' ? 'text-sky-600 dark:text-sky-400' : 'text-muted-foreground'}>
+                        {TRIGGER_LABEL[h.trigger] || h.trigger}
+                      </span>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className="px-3 py-2">
                     <span className={h.success ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
@@ -151,9 +188,9 @@ export default function AutoTaskPage() {
               ))}
               {!history.length && (
                 <tr>
-                  <td colSpan={9} className="px-3 py-10 text-center text-muted-foreground">
+                  <td colSpan={11} className="px-3 py-10 text-center text-muted-foreground">
                     <Timer className="mx-auto mb-2 h-5 w-5" />
-                    暂无执行记录，点击「立即执行」创建第一条
+                    暂无执行记录，点击「立即执行」创建第一条；外部定时任务自动运行时也会显示在这里
                   </td>
                 </tr>
               )}

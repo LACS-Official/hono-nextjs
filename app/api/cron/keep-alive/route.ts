@@ -18,6 +18,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase-client'
 import { verifyCronAuth } from '@/lib/cron-auth'
 import { handleOptions } from '@/lib/cors'
+import { recordAutoTaskRun, triggerFromAuthType } from '@/lib/auto-task-history'
 
 // OPTIONS 预检处理
 export async function OPTIONS(request: NextRequest) {
@@ -117,70 +118,6 @@ async function sendKeepAliveAlert(content: string, fields: Record<string, string
   }
 }
 
-interface AutoTaskRunRecord {
-  at: string
-  durationMs: number
-  success: boolean
-  probesOk?: number
-  probesTotal?: number
-  failoverActiveName?: string | null
-  failoverSwitched?: boolean
-  backupRan?: boolean
-  backupStatus?: string
-  auditDeleted?: number
-  expiryNotified?: number
-  error?: string
-}
-
-const AUTO_TASK_HISTORY_KEY = 'panel_auto_task_history'
-const AUTO_TASK_HISTORY_MAX = 30
-
-/** 将最近一次执行结果写入 Supabase system_settings.panel_auto_task，并追加到历史 panel_auto_task_history（失败不影响任务主流程） */
-async function recordAutoTaskRun(record: AutoTaskRunRecord): Promise<void> {
-  try {
-    const { upsertSystemSettingRow, readSystemSettingRow } = await import('@/lib/db-failover-config')
-    const nowIso = new Date().toISOString()
-    await upsertSystemSettingRow({
-      id: 'panel_auto_task',
-      category: 'system',
-      key: 'panel_auto_task',
-      value: JSON.stringify(record),
-      description: '面板自动任务最近一次执行记录（由自动任务写入，仅用于状态展示）',
-      type: 'json',
-      is_secret: false,
-      updated_at: nowIso,
-      updated_by: 'panel-auto-task',
-    })
-
-    let history: Array<AutoTaskRunRecord & { id?: string }> = []
-    try {
-      const { row } = await readSystemSettingRow(AUTO_TASK_HISTORY_KEY)
-      let raw = (row as any)?.value
-      if (typeof raw === 'string' && raw.trim()) raw = JSON.parse(raw)
-      if (Array.isArray(raw)) history = raw
-    } catch {
-      history = []
-    }
-    const next = [{ ...record, id: `at_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` }, ...history].slice(
-      0,
-      AUTO_TASK_HISTORY_MAX
-    )
-    await upsertSystemSettingRow({
-      id: AUTO_TASK_HISTORY_KEY,
-      category: 'system',
-      key: AUTO_TASK_HISTORY_KEY,
-      value: JSON.stringify(next),
-      description: '面板自动任务执行历史（最近 30 次）',
-      type: 'json',
-      is_secret: false,
-      updated_at: nowIso,
-      updated_by: 'panel-auto-task',
-    })
-  } catch (err: any) {
-    console.warn('[CRON_KEEP_ALIVE] 写入执行记录失败:', err?.message || err)
-  }
-}
-
 export async function GET(request: NextRequest) {
   const startedAt = Date.now()
 
@@ -250,6 +187,9 @@ export async function GET(request: NextRequest) {
         at: timestamp,
         durationMs: Date.now() - startedAt,
         success: false,
+        task: 'panel',
+        trigger: triggerFromAuthType(authResult.authType),
+        authType: authResult.authType,
         probesOk: 0,
         probesTotal: probes.length,
         failoverActiveName: failover?.activeName || null,
@@ -335,6 +275,9 @@ export async function GET(request: NextRequest) {
       at: timestamp,
       durationMs: Date.now() - startedAt,
       success: true,
+      task: 'panel',
+      trigger: triggerFromAuthType(authResult.authType),
+      authType: authResult.authType,
       probesOk: probes.filter((p) => p.reachable).length,
       probesTotal: probes.length,
       failoverActiveName: failover?.activeName || null,

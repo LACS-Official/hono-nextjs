@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyCronAuth } from '@/lib/cron-auth'
 import { readBackupHistory, runDatabaseBackup } from '@/lib/db-backup'
 import { handleOptions } from '@/lib/cors'
+import { recordAutoTaskRun, triggerFromAuthType } from '@/lib/auto-task-history'
 
 export const dynamic = 'force-dynamic'
 
@@ -67,6 +68,18 @@ export async function GET(request: NextRequest) {
 
     // 执行一次备份
     const record = await runDatabaseBackup({ trigger: 'cron' })
+    // 独立定时备份同样记录到「面板自动任务」历史，后台页面可看到自动运行记录
+    await recordAutoTaskRun({
+      at: record.createdAt,
+      durationMs: record.durationMs ?? 0,
+      success: record.status === 'success',
+      task: 'db-backup',
+      trigger: triggerFromAuthType(auth.authType),
+      authType: auth.authType,
+      backupRan: true,
+      backupStatus: record.status,
+      error: record.error,
+    })
     const history = await readBackupHistory()
     return NextResponse.json(
       {

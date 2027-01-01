@@ -49,13 +49,16 @@ export default function AutoTaskCard() {
   const handleTriggerKeepAlive = async (sendTestAlert = false) => {
     setTriggering(true)
     try {
-      const secret = appConfig.cronSecret?.trim()
-      const query = [secret ? `token=${encodeURIComponent(secret)}` : '', sendTestAlert ? 'alert=1' : '']
-        .filter(Boolean)
-        .join('&')
-      const url = `/api/cron/keep-alive${query ? `?${query}` : ''}`
-      const res = await fetch(url, { cache: 'no-store' })
-      const data = await res.json()
+      // 管理后台触发走管理员会话接口，不携带 Cron Secret，执行记录标记为「手动执行」
+      const url = `/api/admin/auto-task${sendTestAlert ? '?alert=1' : ''}`
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'run' }),
+        cache: 'no-store',
+      })
+      const json = await res.json()
+      const data = json.run || json
       setResult(data)
       setLastRun(new Date().toLocaleString('zh-CN', { hour12: false }))
 

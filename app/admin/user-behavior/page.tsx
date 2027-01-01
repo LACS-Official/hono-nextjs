@@ -629,7 +629,7 @@ export default function UserBehaviorPage() {
           <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
             <Card className="shadow-sm border-slate-200/80">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">今日活跃设备 (DAU)</CardTitle>
+                <CardTitle className="text-xs font-medium text-muted-foreground">今日活跃设备（DAU）</CardTitle>
                 <Flame className="h-4 w-4 text-orange-500" />
               </CardHeader>
               <CardContent>
@@ -648,7 +648,7 @@ export default function UserBehaviorPage() {
 
             <Card className="shadow-sm border-slate-200/80">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">周活跃 (WAU) / 月活跃 (MAU)</CardTitle>
+                <CardTitle className="text-xs font-medium text-muted-foreground">周活跃（WAU）／月活跃（MAU）</CardTitle>
                 <TrendingUp className="h-4 w-4 text-blue-500" />
               </CardHeader>
               <CardContent>

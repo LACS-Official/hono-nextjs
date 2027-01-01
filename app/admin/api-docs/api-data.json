@@ -1,992 +1,4038 @@
 [
   {
-    "id": "post--api-activation-verify",
-    "title": "POST /api/activation/verify 接口",
-    "method": "POST",
-    "path": "/api/activation/verify",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-activation-codes-cleanup",
-    "title": "POST /api/activation-codes/cleanup 接口",
-    "method": "POST",
-    "path": "/api/activation-codes/cleanup",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-activation-codes-cleanup-expired",
-    "title": "GET /api/activation-codes/cleanup-expired 接口",
+    "id": "get--app-software",
+    "title": "GET /app/software 接口",
     "method": "GET",
-    "path": "/api/activation-codes/cleanup-expired",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "path": "/app/software",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "软件列表。支持分页、关键字、分类、标签筛选与排序；返回每个软件的当前版本与更新时间（取最新稳定版本发布日期）。",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": {\n    \"software\": [\n      {\n        \"id\": 1,\n        \"name\": \"示例软件\",\n        \"nameEn\": \"demo\",\n        \"description\": \"软件描述\",\n        \"category\": \"工具\",\n        \"tags\": [\"demo\"],\n        \"currentVersion\": \"1.2.0\",\n        \"updatedAt\": \"2027-01-01T00:00:00.000Z\",\n        \"createdAt\": \"2026-06-01T00:00:00.000Z\",\n        \"viewCount\": 1024,\n        \"isActive\": true\n      }\n    ],\n    \"pagination\": { \"page\": 1, \"limit\": 20, \"total\": 23 }\n  }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/app/software?page=1&limit=20&active=true&sortBy=updatedAt&sortOrder=desc\"",
+    "queryParams": [
+      {
+        "name": "page",
+        "required": false,
+        "description": "页码，默认 1"
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": "每页数量，默认 20"
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": "关键字，匹配名称与描述"
+      },
+      {
+        "name": "category",
+        "required": false,
+        "description": "分类筛选"
+      },
+      {
+        "name": "tags",
+        "required": false,
+        "description": "标签筛选，逗号分隔"
+      },
+      {
+        "name": "active",
+        "required": false,
+        "description": "\"true\" 仅返回启用中的软件"
+      },
+      {
+        "name": "sortBy",
+        "required": false,
+        "description": "排序字段：sortOrder（默认）/ name / createdAt / updatedAt / viewCount / id"
+      },
+      {
+        "name": "sortOrder",
+        "required": false,
+        "description": "asc（默认）/ desc"
+      }
+    ],
+    "pathParams": []
   },
   {
-    "id": "post--api-activation-codes-cleanup-expired",
-    "title": "POST /api/activation-codes/cleanup-expired 接口",
+    "id": "post--app-software",
+    "title": "POST /app/software 接口",
     "method": "POST",
-    "path": "/api/activation-codes/cleanup-expired",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
+    "path": "/app/software",
+    "category": "软件开放接口",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST /app/software - 创建新软件（管理员功能）",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/app/software\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "page",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "category",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "tags",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "active",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "sortBy",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "sortOrder",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
   },
   {
-    "id": "get--api-activation-codes-cleanup-unused",
-    "title": "GET /api/activation-codes/cleanup-unused 接口",
-    "method": "GET",
-    "path": "/api/activation-codes/cleanup-unused",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-activation-codes-cleanup-unused",
-    "title": "POST /api/activation-codes/cleanup-unused 接口",
-    "method": "POST",
-    "path": "/api/activation-codes/cleanup-unused",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-activation-codes",
-    "title": "GET /api/activation-codes 接口",
-    "method": "GET",
-    "path": "/api/activation-codes",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-activation-codes",
-    "title": "POST /api/activation-codes 接口",
-    "method": "POST",
-    "path": "/api/activation-codes",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-activation-codes-stats",
-    "title": "GET /api/activation-codes/stats 接口",
-    "method": "GET",
-    "path": "/api/activation-codes/stats",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-activation-codes-verify",
-    "title": "POST /api/activation-codes/verify 接口",
-    "method": "POST",
-    "path": "/api/activation-codes/verify",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-activation-codes--id-",
-    "title": "GET /api/activation-codes/[id] 接口",
-    "method": "GET",
-    "path": "/api/activation-codes/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-activation-codes--id-",
-    "title": "DELETE /api/activation-codes/[id] 接口",
+    "id": "delete--app-software-name-",
+    "title": "DELETE /app/software/[name] 接口",
     "method": "DELETE",
-    "path": "/api/activation-codes/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/app/software/[name]",
+    "category": "软件开放接口",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE /app/software/[name] - 删除软件（管理员功能）",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/app/software/[name]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "name",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
   },
   {
-    "id": "get--api-admin-dashboard-activities",
-    "title": "GET /api/admin/dashboard/activities 接口",
+    "id": "get--app-software-name-",
+    "title": "GET /app/software/[name] 接口",
     "method": "GET",
-    "path": "/api/admin/dashboard/activities",
-    "description": "管理仪表板活动记录API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/app/software/[name]",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "按名称获取软件详情，附带最新公告。返回内容同按 ID 查询，另含 latestAnnouncements。",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/app/software/示例软件\"",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "name",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
   },
   {
-    "id": "get--api-admin-dashboard-stats",
-    "title": "GET /api/admin/dashboard/stats 接口",
+    "id": "put--app-software-name-",
+    "title": "PUT /app/software/[name] 接口",
+    "method": "PUT",
+    "path": "/app/software/[name]",
+    "category": "软件开放接口",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "PUT /app/software/[name] - 更新软件信息（管理员功能）",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/app/software/[name]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "name",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--app-software-name-download",
+    "title": "GET /app/software/[name]/download 接口",
     "method": "GET",
-    "path": "/api/admin/dashboard/stats",
-    "description": "管理仪表板统计API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/app/software/[name]/download",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET /app/software/[name]/download - 根据软件名称动态获取最新下载直链或 302 重定向",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/app/software/[name]/download\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "json",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": [
+      {
+        "name": "name",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
   },
   {
-    "id": "get--api-admt-stats",
-    "title": "GET /api/admt/stats 接口",
+    "id": "get--app-software-github",
+    "title": "GET /app/software/github 接口",
     "method": "GET",
-    "path": "/api/admt/stats",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/app/software/github",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET /app/software/github - 拉取 GitHub 仓库信息与 Release 列表",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/app/software/github\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "repo",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "proxyPrefix",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "sourceId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "softwareId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "assetFilter",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
   },
   {
-    "id": "post--api-admtapk",
-    "title": "POST /api/admtapk 接口",
+    "id": "post--app-software-github",
+    "title": "POST /app/software/github 接口",
     "method": "POST",
-    "path": "/api/admtapk",
-    "description": "玩机管家安卓版专属行为统计API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"deviceFingerprint\": \"string\" // 用于软件使用的唯一标识,\n  \"deviceSerial\": \"string\" // 序列号（如无可回退使用deviceFingerprint）,\n  \"deviceBrand\": \"string\" // 品牌,\n  \"deviceModel\": \"string\" // 型号,\n  \"softwareVersion\": \"string\" // 软件版本,\n  \"used\": 0 // 使用次数增量\n}",
+    "path": "/app/software/github",
+    "category": "软件开放接口",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "POST /app/software/github - 执行从 GitHub 同步版本操作",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/app/software/github\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "repo",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "proxyPrefix",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "sourceId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "softwareId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "assetFilter",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "delete--app-software-id-id-",
+    "title": "DELETE /app/software/id/[id] 接口",
+    "method": "DELETE",
+    "path": "/app/software/id/[id]",
+    "category": "软件开放接口",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE /app/software/id/[id] - 删除软件",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/app/software/id/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--app-software-id-id-",
+    "title": "GET /app/software/id/[id] 接口",
+    "method": "GET",
+    "path": "/app/software/id/[id]",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "按 ID 获取软件详情。访问会把 viewCount 加一（不影响更新时间）。返回当前版本 ID、直链下载地址与动态下载地址。",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"示例软件\",\n    \"currentVersion\": \"1.2.0\",\n    \"viewCount\": 1025,\n    \"currentVersionId\": 88,\n    \"latestDownloadUrl\": \"https://...\",\n    \"dynamicDownloadUrl\": \"https://...\"\n  }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/app/software/id/1\"",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--app-software-id-id-",
+    "title": "PUT /app/software/id/[id] 接口",
+    "method": "PUT",
+    "path": "/app/software/id/[id]",
+    "category": "软件开放接口",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "PUT /app/software/id/[id] - 更新软件信息",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/app/software/id/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--app-software-id-id-announcements",
+    "title": "GET /app/software/id/[id]/announcements 接口",
+    "method": "GET",
+    "path": "/app/software/id/[id]/announcements",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET /app/software/id/[id]/announcements - 获取软件公告",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/app/software/id/[id]/announcements\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "includeUnpublished",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "post--app-software-id-id-announcements",
+    "title": "POST /app/software/id/[id]/announcements 接口",
+    "method": "POST",
+    "path": "/app/software/id/[id]/announcements",
+    "category": "软件开放接口",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST /app/software/id/[id]/announcements - 添加新公告",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/app/software/id/[id]/announcements\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "includeUnpublished",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "delete--app-software-id-id-announcements-announcementId-",
+    "title": "DELETE /app/software/id/[id]/announcements/[announcementId] 接口",
+    "method": "DELETE",
+    "path": "/app/software/id/[id]/announcements/[announcementId]",
+    "category": "软件开放接口",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE /app/software/id/[id]/announcements/[announcementId] - 删除特定公告",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/app/software/id/[id]/announcements/[announcementId]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "announcementId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--app-software-id-id-announcements-announcementId-",
+    "title": "GET /app/software/id/[id]/announcements/[announcementId] 接口",
+    "method": "GET",
+    "path": "/app/software/id/[id]/announcements/[announcementId]",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET /app/software/id/[id]/announcements/[announcementId] - 获取特定公告详情",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/app/software/id/[id]/announcements/[announcementId]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "announcementId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--app-software-id-id-announcements-announcementId-",
+    "title": "PUT /app/software/id/[id]/announcements/[announcementId] 接口",
+    "method": "PUT",
+    "path": "/app/software/id/[id]/announcements/[announcementId]",
+    "category": "软件开放接口",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "PUT /app/software/id/[id]/announcements/[announcementId] - 更新特定公告",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/app/software/id/[id]/announcements/[announcementId]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "announcementId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--app-software-id-id-download",
+    "title": "GET /app/software/id/[id]/download 接口",
+    "method": "GET",
+    "path": "/app/software/id/[id]/download",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "获取指定软件指定版本（默认最新稳定版）的下载地址；命中直链时 302 跳转，否则返回 JSON 含 downloadUrl。",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sSL -o /dev/null -w \"%{http_code}\" \"https://<域名>/app/software/id/1/download\"",
+    "queryParams": [
+      {
+        "name": "json",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--app-software-id-id-versions",
+    "title": "GET /app/software/id/[id]/versions 接口",
+    "method": "GET",
+    "path": "/app/software/id/[id]/versions",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "获取指定软件的版本历史列表（含预发布标记、下载地址、更新说明）。",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": {\n    \"versions\": [\n      { \"id\": 88, \"version\": \"1.2.0\", \"isStable\": true, \"releaseDate\": \"2027-01-01T00:00:00.000Z\", \"downloadUrl\": \"https://...\", \"changelog\": \"...\" }\n    ]\n  }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/app/software/id/1/versions\"",
+    "queryParams": [
+      {
+        "name": "（无必填）",
+        "required": false,
+        "description": "可选分页参数，详见源码"
+      }
+    ],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "post--app-software-id-id-versions",
+    "title": "POST /app/software/id/[id]/versions 接口",
+    "method": "POST",
+    "path": "/app/software/id/[id]/versions",
+    "category": "软件开放接口",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "POST /app/software/id/[id]/versions - 添加新版本",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/app/software/id/[id]/versions\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--app-software-id-id-versions",
+    "title": "PUT /app/software/id/[id]/versions 接口",
+    "method": "PUT",
+    "path": "/app/software/id/[id]/versions",
+    "category": "软件开放接口",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "PUT /app/software/id/[id]/versions - 更新软件的当前版本",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/app/software/id/[id]/versions\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "delete--app-software-id-id-versions-versionId-",
+    "title": "DELETE /app/software/id/[id]/versions/[versionId] 接口",
+    "method": "DELETE",
+    "path": "/app/software/id/[id]/versions/[versionId]",
+    "category": "软件开放接口",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE /app/software/id/[id]/versions/[versionId] - 删除特定版本",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/app/software/id/[id]/versions/[versionId]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "versionId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--app-software-id-id-versions-versionId-",
+    "title": "GET /app/software/id/[id]/versions/[versionId] 接口",
+    "method": "GET",
+    "path": "/app/software/id/[id]/versions/[versionId]",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET /app/software/id/[id]/versions/[versionId] - 获取特定版本详情",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/app/software/id/[id]/versions/[versionId]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "versionId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--app-software-id-id-versions-versionId-",
+    "title": "PUT /app/software/id/[id]/versions/[versionId] 接口",
+    "method": "PUT",
+    "path": "/app/software/id/[id]/versions/[versionId]",
+    "category": "软件开放接口",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "PUT /app/software/id/[id]/versions/[versionId] - 更新特定版本",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/app/software/id/[id]/versions/[versionId]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "versionId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--app-software-ranking",
+    "title": "GET /app/software/ranking 接口",
+    "method": "GET",
+    "path": "/app/software/ranking",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "软件排行（按访问量）。默认返回 JSON，format=json 可强制 JSON 格式。",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/app/software/ranking?limit=10\"",
+    "queryParams": [
+      {
+        "name": "page",
+        "required": false,
+        "description": "页码，默认 1"
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": "每页数量，默认 10，最大 100"
+      },
+      {
+        "name": "category",
+        "required": false,
+        "description": "分类筛选"
+      },
+      {
+        "name": "tags",
+        "required": false,
+        "description": "标签筛选"
+      },
+      {
+        "name": "minViewCount",
+        "required": false,
+        "description": "最低访问量过滤"
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": "关键字"
+      },
+      {
+        "name": "format",
+        "required": false,
+        "description": "json 强制 JSON 输出"
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--app-software-tags",
+    "title": "GET /app/software/tags 接口",
+    "method": "GET",
+    "path": "/app/software/tags",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "获取全部软件标签及其使用计数。",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": {\n    \"tags\": [ { \"name\": \"工具\", \"count\": 12 } ]\n  }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/app/software/tags\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--app-software-upload-logo",
+    "title": "POST /app/software/upload-logo 接口",
+    "method": "POST",
+    "path": "/app/software/upload-logo",
+    "category": "软件开放接口",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST /app/software/upload-logo - 上传软件 Logo",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/app/software/upload-logo\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--app-software-version-management",
+    "title": "GET /app/software/version-management 接口",
+    "method": "GET",
+    "path": "/app/software/version-management",
+    "category": "软件开放接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "版本管理查询接口：按软件查询版本列表或最新版本信息。",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/app/software/version-management?softwareId=1\"",
+    "queryParams": [
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "softwareId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "changeType",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--app-software-version-management",
+    "title": "POST /app/software/version-management 接口",
+    "method": "POST",
+    "path": "/app/software/version-management",
+    "category": "软件开放接口",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "POST /app/software/version-management - 版本管理操作",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/app/software/version-management\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "softwareId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "changeType",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-app-auth-login",
+    "title": "POST /api/app/auth/login 接口",
+    "method": "POST",
+    "path": "/api/app/auth/login",
+    "category": "客户端账号接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "客户端（Hono 聚合接口）账号登录：邮箱 + 密码，成功返回用户令牌。",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"********\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/app/auth/login\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"email\":\"user@example.com\",\"password\":\"********\"}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-app-auth-register",
+    "title": "POST /api/app/auth/register 接口",
+    "method": "POST",
+    "path": "/api/app/auth/register",
+    "category": "客户端账号接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "POST /api/app/auth/register",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{ }",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/app/auth/register\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-app-auth-send-code",
+    "title": "POST /api/app/auth/send-code 接口",
+    "method": "POST",
+    "path": "/api/app/auth/send-code",
+    "category": "客户端账号接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "POST /api/app/auth/send-code",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{ }",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/app/auth/send-code\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-app-health",
+    "title": "GET /api/app/health 接口",
+    "method": "GET",
+    "path": "/api/app/health",
+    "category": "客户端账号接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "客户端接口健康检查。",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { \"status\": \"ok\", \"time\": \"2027-01-01T00:00:00.000Z\" }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/app/health\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-app-user-activate",
+    "title": "POST /api/app/user/activate 接口",
+    "method": "POST",
+    "path": "/api/app/user/activate",
+    "category": "客户端账号接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "POST /api/app/user/activate",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{ }",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/app/user/activate\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-app-user-profile",
+    "title": "GET /api/app/user/profile 接口",
+    "method": "GET",
+    "path": "/api/app/user/profile",
+    "category": "客户端账号接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET /api/app/user/profile",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/app/user/profile\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "put--api-app-user-profile",
+    "title": "PUT /api/app/user/profile 接口",
+    "method": "PUT",
+    "path": "/api/app/user/profile",
+    "category": "客户端账号接口",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "PUT /api/app/user/profile",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{ }",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/api/app/user/profile\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-auth-2fa-disable",
+    "title": "POST /api/auth/2fa/disable 接口",
+    "method": "POST",
+    "path": "/api/auth/2fa/disable",
+    "category": "认证与账户",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST /api/auth/2fa/disable",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/auth/2fa/disable\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-auth-2fa-setup",
+    "title": "POST /api/auth/2fa/setup 接口",
+    "method": "POST",
+    "path": "/api/auth/2fa/setup",
+    "category": "认证与账户",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "开始绑定两步验证：生成 TOTP 密钥与二维码内容，绑定流程需随后调用 verify-binding 完成校验。",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>",
+    "requestBody": "{}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/auth/2fa/setup\" -H \"Cookie: <登录会话 Cookie>\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-auth-2fa-status",
+    "title": "GET /api/auth/2fa/status 接口",
+    "method": "GET",
+    "path": "/api/auth/2fa/status",
+    "category": "认证与账户",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "GET /api/auth/2fa/status",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/auth/2fa/status\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-auth-2fa-verify-binding",
+    "title": "POST /api/auth/2fa/verify-binding 接口",
+    "method": "POST",
+    "path": "/api/auth/2fa/verify-binding",
+    "category": "认证与账户",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST /api/auth/2fa/verify-binding",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/auth/2fa/verify-binding\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-auth-2fa-verify-login",
+    "title": "POST /api/auth/2fa/verify-login 接口",
+    "method": "POST",
+    "path": "/api/auth/2fa/verify-login",
+    "category": "认证与账户",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "登录流程中的两步验证校验：提交 6 位验证码，通过后补齐会话的 2FA 签名 Cookie。",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"code\": \"123456\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/auth/2fa/verify-login\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"code\":\"123456\"}'",
+    "queryParams": [],
+    "pathParams": []
   },
   {
     "id": "get--api-auth-check-blocked",
     "title": "GET /api/auth/check-blocked 接口",
     "method": "GET",
     "path": "/api/auth/check-blocked",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "category": "认证与账户",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET /api/auth/check-blocked",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/auth/check-blocked\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
   },
   {
     "id": "post--api-auth-jwt-token",
     "title": "POST /api/auth/jwt-token 接口",
     "method": "POST",
     "path": "/api/auth/jwt-token",
-    "description": "JWT 令牌生成 API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"appId\": \"string\",\n  \"appSecret\": \"string\",\n  \"userDeviceFingerprint\": \"string\"\n}",
+    "category": "认证与账户",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "POST - 生成JWT令牌",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/auth/jwt-token\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-auth-login",
+    "title": "POST /api/auth/login 接口",
+    "method": "POST",
+    "path": "/api/auth/login",
+    "category": "认证与账户",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "用户登录（邮箱 + 密码）。走 Supabase Auth 鉴权，成功返回会话信息；受登录防爆破策略限制。",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"********\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": {\n    \"user\": { \"id\": \"...\", \"email\": \"user@example.com\", \"role\": \"admin\" },\n    \"session\": { \"access_token\": \"...\", \"expires_at\": 1800000000 }\n  }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/auth/login\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"email\":\"user@example.com\",\"password\":\"********\"}'",
+    "queryParams": [],
+    "pathParams": []
   },
   {
     "id": "get--api-auth-logout",
     "title": "GET /api/auth/logout 接口",
     "method": "GET",
     "path": "/api/auth/logout",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "category": "认证与账户",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "支持 GET 请求用于简单的登出链接",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/auth/logout\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
   },
   {
     "id": "post--api-auth-logout",
     "title": "POST /api/auth/logout 接口",
     "method": "POST",
     "path": "/api/auth/logout",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
+    "category": "认证与账户",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "POST /api/auth/logout",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/auth/logout\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
   },
   {
     "id": "get--api-auth-me",
     "title": "GET /api/auth/me 接口",
     "method": "GET",
     "path": "/api/auth/me",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "category": "认证与账户",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "获取当前登录用户信息（依赖浏览器登录会话 Cookie）。",
+    "requestHeaders": "Cookie: <登录会话 Cookie>",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/auth/me\" -H \"Cookie: <登录会话 Cookie>\"",
+    "queryParams": [],
+    "pathParams": []
   },
   {
     "id": "get--api-auth-validate",
     "title": "GET /api/auth/validate 接口",
     "method": "GET",
     "path": "/api/auth/validate",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "category": "认证与账户",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "GET - 检查API验证状态",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/auth/validate\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
   },
   {
     "id": "post--api-auth-validate",
     "title": "POST /api/auth/validate 接口",
     "method": "POST",
     "path": "/api/auth/validate",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
+    "category": "认证与账户",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "POST - 刷新API验证（重新计算过期时间）",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/auth/validate\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
   },
   {
-    "id": "post--api-donors-batch",
-    "title": "POST /api/donors/batch 接口",
-    "method": "POST",
-    "path": "/api/donors/batch",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"donors\": any,\n  \"name\": \"string\",\n  \"donationDate\": \"string\"\n}",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-donors",
-    "title": "GET /api/donors 接口",
+    "id": "get--api-activation-codes",
+    "title": "GET /api/activation-codes 接口",
     "method": "GET",
-    "path": "/api/donors",
-    "description": "捐赠人员管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/api/activation-codes",
+    "category": "激活码",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "GET - 获取激活码列表",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/activation-codes\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "page",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "status",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
   },
   {
-    "id": "post--api-donors",
-    "title": "POST /api/donors 接口",
+    "id": "post--api-activation-codes",
+    "title": "POST /api/activation-codes 接口",
     "method": "POST",
-    "path": "/api/donors",
-    "description": "捐赠人员管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"name\": \"string\",\n  \"donationDate\": \"string\"\n}",
+    "path": "/api/activation-codes",
+    "category": "激活码",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "POST - 生成激活码",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/activation-codes\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "page",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "status",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
   },
   {
-    "id": "get--api-info-management-about-us",
-    "title": "GET /api/info-management/about-us 接口",
-    "method": "GET",
-    "path": "/api/info-management/about-us",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-info-management-about-us",
-    "title": "POST /api/info-management/about-us 接口",
-    "method": "POST",
-    "path": "/api/info-management/about-us",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-info-management-about-us--id-",
-    "title": "GET /api/info-management/about-us/[id] 接口",
-    "method": "GET",
-    "path": "/api/info-management/about-us/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "put--api-info-management-about-us--id-",
-    "title": "PUT /api/info-management/about-us/[id] 接口",
-    "method": "PUT",
-    "path": "/api/info-management/about-us/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-info-management-about-us--id-",
-    "title": "DELETE /api/info-management/about-us/[id] 接口",
+    "id": "delete--api-activation-codes-id-",
+    "title": "DELETE /api/activation-codes/[id] 接口",
     "method": "DELETE",
-    "path": "/api/info-management/about-us/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/api/activation-codes/[id]",
+    "category": "激活码",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE - 删除激活码",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/activation-codes/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
   },
   {
-    "id": "get--api-info-management-contact-info",
-    "title": "GET /api/info-management/contact-info 接口",
+    "id": "get--api-activation-codes-id-",
+    "title": "GET /api/activation-codes/[id] 接口",
     "method": "GET",
-    "path": "/api/info-management/contact-info",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/api/activation-codes/[id]",
+    "category": "激活码",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "GET - 获取单个激活码详情",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/activation-codes/[id]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
   },
   {
-    "id": "post--api-info-management-contact-info",
-    "title": "POST /api/info-management/contact-info 接口",
+    "id": "post--api-activation-codes-cleanup",
+    "title": "POST /api/activation-codes/cleanup 接口",
     "method": "POST",
-    "path": "/api/info-management/contact-info",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
+    "path": "/api/activation-codes/cleanup",
+    "category": "激活码",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "POST /api/activation-codes/cleanup",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/activation-codes/cleanup\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
   },
   {
-    "id": "get--api-info-management-contact-info--id-",
-    "title": "GET /api/info-management/contact-info/[id] 接口",
+    "id": "get--api-activation-codes-cleanup-expired",
+    "title": "GET /api/activation-codes/cleanup-expired 接口",
     "method": "GET",
-    "path": "/api/info-management/contact-info/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/api/activation-codes/cleanup-expired",
+    "category": "激活码",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "GET - 预览将要清理的过期激活码",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/activation-codes/cleanup-expired\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
   },
   {
-    "id": "put--api-info-management-contact-info--id-",
-    "title": "PUT /api/info-management/contact-info/[id] 接口",
-    "method": "PUT",
-    "path": "/api/info-management/contact-info/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-info-management-contact-info--id-",
-    "title": "DELETE /api/info-management/contact-info/[id] 接口",
-    "method": "DELETE",
-    "path": "/api/info-management/contact-info/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-info-management-group-chats",
-    "title": "GET /api/info-management/group-chats 接口",
-    "method": "GET",
-    "path": "/api/info-management/group-chats",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-info-management-group-chats",
-    "title": "POST /api/info-management/group-chats 接口",
+    "id": "post--api-activation-codes-cleanup-expired",
+    "title": "POST /api/activation-codes/cleanup-expired 接口",
     "method": "POST",
-    "path": "/api/info-management/group-chats",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
+    "path": "/api/activation-codes/cleanup-expired",
+    "category": "激活码",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST - 清理过期激活码",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/activation-codes/cleanup-expired\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
   },
   {
-    "id": "get--api-info-management-group-chats--id-",
-    "title": "GET /api/info-management/group-chats/[id] 接口",
+    "id": "get--api-activation-codes-cleanup-unused",
+    "title": "GET /api/activation-codes/cleanup-unused 接口",
     "method": "GET",
-    "path": "/api/info-management/group-chats/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/api/activation-codes/cleanup-unused",
+    "category": "激活码",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 查看将要被清理的激活码（预览模式）",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/activation-codes/cleanup-unused\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "minutesOld",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
   },
   {
-    "id": "put--api-info-management-group-chats--id-",
-    "title": "PUT /api/info-management/group-chats/[id] 接口",
-    "method": "PUT",
-    "path": "/api/info-management/group-chats/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-info-management-group-chats--id-",
-    "title": "DELETE /api/info-management/group-chats/[id] 接口",
-    "method": "DELETE",
-    "path": "/api/info-management/group-chats/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-info-management-media-platforms",
-    "title": "GET /api/info-management/media-platforms 接口",
-    "method": "GET",
-    "path": "/api/info-management/media-platforms",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-info-management-media-platforms",
-    "title": "POST /api/info-management/media-platforms 接口",
+    "id": "post--api-activation-codes-cleanup-unused",
+    "title": "POST /api/activation-codes/cleanup-unused 接口",
     "method": "POST",
-    "path": "/api/info-management/media-platforms",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
+    "path": "/api/activation-codes/cleanup-unused",
+    "category": "激活码",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "POST - 手动清理未使用的激活码",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/activation-codes/cleanup-unused\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "minutesOld",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
   },
   {
-    "id": "get--api-info-management-media-platforms--id-",
-    "title": "GET /api/info-management/media-platforms/[id] 接口",
+    "id": "get--api-activation-codes-stats",
+    "title": "GET /api/activation-codes/stats 接口",
     "method": "GET",
-    "path": "/api/info-management/media-platforms/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/api/activation-codes/stats",
+    "category": "激活码",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "GET /api/activation-codes/stats",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/activation-codes/stats\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
   },
   {
-    "id": "put--api-info-management-media-platforms--id-",
-    "title": "PUT /api/info-management/media-platforms/[id] 接口",
-    "method": "PUT",
-    "path": "/api/info-management/media-platforms/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-info-management-media-platforms--id-",
-    "title": "DELETE /api/info-management/media-platforms/[id] 接口",
-    "method": "DELETE",
-    "path": "/api/info-management/media-platforms/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-info-management-projects",
-    "title": "GET /api/info-management/projects 接口",
-    "method": "GET",
-    "path": "/api/info-management/projects",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-info-management-projects",
-    "title": "POST /api/info-management/projects 接口",
+    "id": "post--api-activation-codes-verify",
+    "title": "POST /api/activation-codes/verify 接口",
     "method": "POST",
-    "path": "/api/info-management/projects",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "path": "/api/activation-codes/verify",
+    "category": "激活码",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "校验并核销激活码。仅接收激活码字符串（大小写均可，自动转大写）。同一 IP 有防爆破限制：每分钟 10 次，10 分钟内失败 8 次锁定 15 分钟。激活码已过期但配置了宽限期时仍会放行并返回 inGracePeriod / graceUntil。",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"code\": \"MDMNBPJX-3S0P6E-B1360C10\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": {\n    \"valid\": true,\n    \"softwareId\": 1,\n    \"softwareName\": \"示例软件\",\n    \"currentVersion\": \"1.2.0\",\n    \"inGracePeriod\": false,\n    \"graceUntil\": null,\n    \"message\": \"激活成功\"\n  }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"激活码无效或不可用\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/activation-codes/verify\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"code\":\"MDMNBPJX-3S0P6E-B1360C10\"}'",
+    "queryParams": [],
+    "pathParams": []
   },
   {
-    "id": "get--api-info-management-projects--id-",
-    "title": "GET /api/info-management/projects/[id] 接口",
+    "id": "get--api-admt-stats",
+    "title": "GET /api/admt/stats 接口",
     "method": "GET",
-    "path": "/api/info-management/projects/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "path": "/api/admt/stats",
+    "category": "客户端统计",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "ADMT 统计大屏数据：软件使用总次数、唯一设备数、设备连接总次数、唯一连接设备数。",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": {\n    \"totalUsage\": 13165,\n    \"uniqueDevices\": 3521,\n    \"totalConnections\": 41571,\n    \"uniqueConnectionDevices\": 5391\n  }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/admt/stats\"",
+    "queryParams": [],
+    "pathParams": []
   },
   {
-    "id": "put--api-info-management-projects--id-",
-    "title": "PUT /api/info-management/projects/[id] 接口",
-    "method": "PUT",
-    "path": "/api/info-management/projects/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-info-management-projects--id-",
-    "title": "DELETE /api/info-management/projects/[id] 接口",
-    "method": "DELETE",
-    "path": "/api/info-management/projects/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-info-management-sub-sites",
-    "title": "GET /api/info-management/sub-sites 接口",
+    "id": "get--api-admtapk",
+    "title": "GET /api/admtapk 接口",
     "method": "GET",
-    "path": "/api/info-management/sub-sites",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/api/admtapk",
+    "category": "客户端统计",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取 ADMTAPK 统计数据 (映射到官网四大指标)",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/admtapk\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
   },
   {
-    "id": "put--api-info-management-sub-sites--id-",
-    "title": "PUT /api/info-management/sub-sites/[id] 接口",
-    "method": "PUT",
-    "path": "/api/info-management/sub-sites/[id]",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-login-logs-logout--sessionid-",
-    "title": "GET /api/login-logs/logout/[sessionId] 接口",
-    "method": "GET",
-    "path": "/api/login-logs/logout/[sessionId]",
-    "description": "强制登出API路由 允许管理员终止特定会话",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-login-logs-logout--sessionid-",
-    "title": "POST /api/login-logs/logout/[sessionId] 接口",
+    "id": "post--api-admtapk",
+    "title": "POST /api/admtapk 接口",
     "method": "POST",
-    "path": "/api/login-logs/logout/[sessionId]",
-    "description": "强制登出API路由 允许管理员终止特定会话",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
+    "path": "/api/admtapk",
+    "category": "客户端统计",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "玩机管家安卓版专属行为上报（softwareId=19）。字段与通用行为上报一致：deviceFingerprint 必填，序列号缺失时回退使用指纹。",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"deviceFingerprint\": \"a1b2c3d4e5f6...\",\n  \"deviceSerial\": \"SN-2027-001\",\n  \"deviceBrand\": \"Xiaomi\",\n  \"deviceModel\": \"23127PN0CC\",\n  \"softwareVersion\": \"2.1.0\",\n  \"used\": 1\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/admtapk\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"deviceFingerprint\":\"a1b2c3d4e5f6\",\"deviceSerial\":\"SN-2027-001\",\"used\":1}'",
+    "queryParams": [],
+    "pathParams": []
   },
   {
-    "id": "get--api-login-logs",
-    "title": "GET /api/login-logs 接口",
+    "id": "get--api-admtapk-stats",
+    "title": "GET /api/admtapk/stats 接口",
     "method": "GET",
-    "path": "/api/login-logs",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "path": "/api/admtapk/stats",
+    "category": "客户端统计",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取 ADMTAPK 统计数据 (映射到官网首页四大指标)",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-login-logs",
-    "title": "POST /api/login-logs 接口",
-    "method": "POST",
-    "path": "/api/login-logs",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-login-logs",
-    "title": "DELETE /api/login-logs 接口",
-    "method": "DELETE",
-    "path": "/api/login-logs",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-system-settings-audit-log",
-    "title": "GET /api/system-settings/audit-log 接口",
-    "method": "GET",
-    "path": "/api/system-settings/audit-log",
-    "description": "系统设置审计日志API路由 处理系统设置变更历史记录",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-system-settings-blocked-items",
-    "title": "GET /api/system-settings/blocked-items 接口",
-    "method": "GET",
-    "path": "/api/system-settings/blocked-items",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-system-settings-blocked-items",
-    "title": "POST /api/system-settings/blocked-items 接口",
-    "method": "POST",
-    "path": "/api/system-settings/blocked-items",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-system-settings-blocked-items",
-    "title": "DELETE /api/system-settings/blocked-items 接口",
-    "method": "DELETE",
-    "path": "/api/system-settings/blocked-items",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-system-settings-utils",
-    "title": "GET /api/system-settings/utils 接口",
-    "method": "GET",
-    "path": "/api/system-settings/utils",
-    "description": "系统设置工具API路由 提供系统设置相关的工具功能",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-system-settings-utils",
-    "title": "POST /api/system-settings/utils 接口",
-    "method": "POST",
-    "path": "/api/system-settings/utils",
-    "description": "系统设置工具API路由 提供系统设置相关的工具功能",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-system-settings--id-",
-    "title": "GET /api/system-settings/[id] 接口",
-    "method": "GET",
-    "path": "/api/system-settings/[id]",
-    "description": "单个系统设置API路由 处理系统设置的更新和删除操作",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "put--api-system-settings--id-",
-    "title": "PUT /api/system-settings/[id] 接口",
-    "method": "PUT",
-    "path": "/api/system-settings/[id]",
-    "description": "单个系统设置API路由 处理系统设置的更新和删除操作",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"value\": \"string\",\n  \"description\": \"string\",\n  \"type\": any,\n  \"isSecret\": true,\n  \"isRequired\": true,\n  \"validationRules\": any\n}",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-system-settings--id-",
-    "title": "DELETE /api/system-settings/[id] 接口",
-    "method": "DELETE",
-    "path": "/api/system-settings/[id]",
-    "description": "单个系统设置API路由 处理系统设置的更新和删除操作",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-upload-proxy",
-    "title": "POST /api/upload-proxy 接口",
-    "method": "POST",
-    "path": "/api/upload-proxy",
-    "description": "暂无描述",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 未检测到Zod schema验证，具体格式请参考源码",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-user-behavior-device-connections",
-    "title": "GET /api/user-behavior/device-connections 接口",
-    "method": "GET",
-    "path": "/api/user-behavior/device-connections",
-    "description": "设备连接统计API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-user-behavior-device-connections",
-    "title": "POST /api/user-behavior/device-connections 接口",
-    "method": "POST",
-    "path": "/api/user-behavior/device-connections",
-    "description": "设备连接统计API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"deviceSerial\": \"string\" // 设备序列号（必需）,\n  \"softwareId\": 0 // 软件ID（必需）,\n  \"userDeviceFingerprint\": \"string\" // 用户设备指纹（可选）\n}",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/admtapk/stats\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
   },
   {
     "id": "delete--api-user-behavior-device-connections",
     "title": "DELETE /api/user-behavior/device-connections 接口",
     "method": "DELETE",
     "path": "/api/user-behavior/device-connections",
-    "description": "设备连接统计API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "category": "用户行为统计",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE - 删除设备连接记录",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/user-behavior/device-connections\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "softwareId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "startDate",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "endDate",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "searchTerm",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "id",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "deviceSerial",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-user-behavior-device-connections",
+    "title": "GET /api/user-behavior/device-connections 接口",
+    "method": "GET",
+    "path": "/api/user-behavior/device-connections",
+    "category": "用户行为统计",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "GET - 获取设备连接统计",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/user-behavior/device-connections\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "softwareId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "startDate",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "endDate",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "searchTerm",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "id",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "deviceSerial",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-user-behavior-device-connections",
+    "title": "POST /api/user-behavior/device-connections 接口",
+    "method": "POST",
+    "path": "/api/user-behavior/device-connections",
+    "category": "用户行为统计",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "上报设备连接（按设备序列号去重累加 linked 次数）。受 IP 频率限制。",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"deviceSerial\": \"SN-2027-001\",\n  \"deviceBrand\": \"Xiaomi\",\n  \"deviceModel\": \"23127PN0CC\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/user-behavior/device-connections\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"deviceSerial\":\"SN-2027-001\",\"deviceBrand\":\"Xiaomi\",\"deviceModel\":\"23127PN0CC\"}'",
+    "queryParams": [
+      {
+        "name": "softwareId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "startDate",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "endDate",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "searchTerm",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "id",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "deviceSerial",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
   },
   {
     "id": "get--api-user-behavior-stats",
     "title": "GET /api/user-behavior/stats 接口",
     "method": "GET",
     "path": "/api/user-behavior/stats",
-    "description": "用户行为统计汇总API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "category": "用户行为统计",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "GET - 获取综合统计信息",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-user-behavior-usage",
-    "title": "GET /api/user-behavior/usage 接口",
-    "method": "GET",
-    "path": "/api/user-behavior/usage",
-    "description": "软件使用统计API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-user-behavior-usage",
-    "title": "POST /api/user-behavior/usage 接口",
-    "method": "POST",
-    "path": "/api/user-behavior/usage",
-    "description": "软件使用统计API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"softwareId\": 0,\n  \"softwareName\": \"string\",\n  \"softwareVersion\": \"string\",\n  \"deviceFingerprint\": \"string\",\n  \"used\": 0 // 使用次数增量，默认为1\n}",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/user-behavior/stats\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "softwareId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "startDate",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "endDate",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
   },
   {
     "id": "delete--api-user-behavior-usage",
     "title": "DELETE /api/user-behavior/usage 接口",
     "method": "DELETE",
     "path": "/api/user-behavior/usage",
-    "description": "软件使用统计API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "category": "用户行为统计",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE - 删除使用记录",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/user-behavior/usage\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-user-behavior-usage",
+    "title": "GET /api/user-behavior/usage 接口",
+    "method": "GET",
+    "path": "/api/user-behavior/usage",
+    "category": "用户行为统计",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "GET - 获取使用统计",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/user-behavior/usage\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-user-behavior-usage",
+    "title": "POST /api/user-behavior/usage 接口",
+    "method": "POST",
+    "path": "/api/user-behavior/usage",
+    "category": "用户行为统计",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "上报软件使用次数（按设备指纹去重累加）。受 IP 频率限制；被拉黑的设备指纹会被拒绝。",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"softwareId\": 19,\n  \"deviceFingerprint\": \"a1b2c3d4e5f6...\",\n  \"used\": 1\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": {\n    \"softwareId\": 19,\n    \"deviceFingerprint\": \"a1b2c3d4e5f6...\",\n    \"used\": 1,\n    \"totalUsed\": 42\n  }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/user-behavior/usage\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"softwareId\":19,\"deviceFingerprint\":\"a1b2c3d4e5f6\",\"used\":1}'",
+    "queryParams": [],
+    "pathParams": []
   },
   {
     "id": "get--api-websites",
     "title": "GET /api/websites 接口",
     "method": "GET",
     "path": "/api/websites",
-    "description": "网站管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "category": "网站管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取网站列表（公开访问，无需API key）",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/websites\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "page",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "status",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
   },
   {
     "id": "post--api-websites",
     "title": "POST /api/websites 接口",
     "method": "POST",
     "path": "/api/websites",
-    "description": "网站管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"name\": \"string\",\n  \"domain\": \"string\",\n  \"description\": \"string\",\n  \"category\": \"string\",\n  \"logo\": \"string\",\n  \"isActive\": true\n}",
+    "category": "网站管理",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "POST - 创建新网站",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/websites\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "page",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "status",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
   },
   {
-    "id": "get--api-websites--id--announcements",
-    "title": "GET /api/websites/[id]/announcements 接口",
-    "method": "GET",
-    "path": "/api/websites/[id]/announcements",
-    "description": "公告管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-websites--id--announcements",
-    "title": "POST /api/websites/[id]/announcements 接口",
-    "method": "POST",
-    "path": "/api/websites/[id]/announcements",
-    "description": "公告管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"title\": \"string\",\n  \"content\": \"string\",\n  \"type\": any,\n  \"isSticky\": true,\n  \"sortOrder\": 0,\n  \"startDate\": \"string\",\n  \"endDate\": \"string\",\n  \"isActive\": true,\n  \"isPublished\": true\n}",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-websites--id--announcements--announcementid-",
-    "title": "GET /api/websites/[id]/announcements/[announcementId] 接口",
-    "method": "GET",
-    "path": "/api/websites/[id]/announcements/[announcementId]",
-    "description": "单个公告管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "put--api-websites--id--announcements--announcementid-",
-    "title": "PUT /api/websites/[id]/announcements/[announcementId] 接口",
-    "method": "PUT",
-    "path": "/api/websites/[id]/announcements/[announcementId]",
-    "description": "单个公告管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"title\": \"string\",\n  \"content\": \"string\",\n  \"type\": any,\n  \"isSticky\": true,\n  \"sortOrder\": 0,\n  \"startDate\": \"string\",\n  \"endDate\": \"string\",\n  \"isActive\": true,\n  \"isPublished\": true\n}",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-websites--id--announcements--announcementid-",
-    "title": "DELETE /api/websites/[id]/announcements/[announcementId] 接口",
-    "method": "DELETE",
-    "path": "/api/websites/[id]/announcements/[announcementId]",
-    "description": "单个公告管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-websites--id--banners",
-    "title": "GET /api/websites/[id]/banners 接口",
-    "method": "GET",
-    "path": "/api/websites/[id]/banners",
-    "description": "轮播图管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "post--api-websites--id--banners",
-    "title": "POST /api/websites/[id]/banners 接口",
-    "method": "POST",
-    "path": "/api/websites/[id]/banners",
-    "description": "轮播图管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"title\": \"string\",\n  \"description\": \"string\",\n  \"imageUrl\": \"string\",\n  \"imageAlt\": \"string\",\n  \"linkUrl\": \"string\",\n  \"linkTarget\": any,\n  \"sortOrder\": 0,\n  \"isActive\": true,\n  \"isPublished\": true\n}",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-websites--id--banners--bannerid-",
-    "title": "GET /api/websites/[id]/banners/[bannerId] 接口",
-    "method": "GET",
-    "path": "/api/websites/[id]/banners/[bannerId]",
-    "description": "单个轮播图管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "put--api-websites--id--banners--bannerid-",
-    "title": "PUT /api/websites/[id]/banners/[bannerId] 接口",
-    "method": "PUT",
-    "path": "/api/websites/[id]/banners/[bannerId]",
-    "description": "单个轮播图管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"title\": \"string\",\n  \"description\": \"string\",\n  \"imageUrl\": \"string\",\n  \"imageAlt\": \"string\",\n  \"linkUrl\": \"string\",\n  \"linkTarget\": any,\n  \"sortOrder\": 0,\n  \"isActive\": true,\n  \"isPublished\": true\n}",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-websites--id--banners--bannerid-",
-    "title": "DELETE /api/websites/[id]/banners/[bannerId] 接口",
-    "method": "DELETE",
-    "path": "/api/websites/[id]/banners/[bannerId]",
-    "description": "单个轮播图管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "get--api-websites--id-",
-    "title": "GET /api/websites/[id] 接口",
-    "method": "GET",
-    "path": "/api/websites/[id]",
-    "description": "单个网站管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "put--api-websites--id-",
-    "title": "PUT /api/websites/[id] 接口",
-    "method": "PUT",
-    "path": "/api/websites/[id]",
-    "description": "单个网站管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "{\n  \"name\": \"string\",\n  \"domain\": \"string\",\n  \"description\": \"string\",\n  \"category\": \"string\",\n  \"logo\": \"string\",\n  \"isActive\": true\n}",
-    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
-  },
-  {
-    "id": "delete--api-websites--id-",
+    "id": "delete--api-websites-id-",
     "title": "DELETE /api/websites/[id] 接口",
     "method": "DELETE",
     "path": "/api/websites/[id]",
-    "description": "单个网站管理API",
-    "requestHeaders": "Authorization: Bearer <token>\nContent-Type: application/json",
-    "requestBody": "// 该方法通常没有 Request Body",
+    "category": "网站管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE - 删除网站",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
     "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
-    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}"
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/websites/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-websites-id-",
+    "title": "GET /api/websites/[id] 接口",
+    "method": "GET",
+    "path": "/api/websites/[id]",
+    "category": "网站管理",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "GET - 获取网站详情",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/websites/[id]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--api-websites-id-",
+    "title": "PUT /api/websites/[id] 接口",
+    "method": "PUT",
+    "path": "/api/websites/[id]",
+    "category": "网站管理",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "PUT - 更新网站信息",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/api/websites/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-websites-id-announcements",
+    "title": "GET /api/websites/[id]/announcements 接口",
+    "method": "GET",
+    "path": "/api/websites/[id]/announcements",
+    "category": "网站管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取公告列表",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/websites/[id]/announcements\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "published",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "active",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "type",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "post--api-websites-id-announcements",
+    "title": "POST /api/websites/[id]/announcements 接口",
+    "method": "POST",
+    "path": "/api/websites/[id]/announcements",
+    "category": "网站管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "POST - 创建新公告",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/websites/[id]/announcements\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "published",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "active",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "type",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "delete--api-websites-id-announcements-announcementId-",
+    "title": "DELETE /api/websites/[id]/announcements/[announcementId] 接口",
+    "method": "DELETE",
+    "path": "/api/websites/[id]/announcements/[announcementId]",
+    "category": "网站管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "DELETE - 删除公告",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/websites/[id]/announcements/[announcementId]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "announcementId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-websites-id-announcements-announcementId-",
+    "title": "GET /api/websites/[id]/announcements/[announcementId] 接口",
+    "method": "GET",
+    "path": "/api/websites/[id]/announcements/[announcementId]",
+    "category": "网站管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取公告详情",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/websites/[id]/announcements/[announcementId]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "announcementId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--api-websites-id-announcements-announcementId-",
+    "title": "PUT /api/websites/[id]/announcements/[announcementId] 接口",
+    "method": "PUT",
+    "path": "/api/websites/[id]/announcements/[announcementId]",
+    "category": "网站管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "PUT - 更新公告",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/api/websites/[id]/announcements/[announcementId]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "announcementId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-websites-id-banners",
+    "title": "GET /api/websites/[id]/banners 接口",
+    "method": "GET",
+    "path": "/api/websites/[id]/banners",
+    "category": "网站管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取轮播图列表",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/websites/[id]/banners\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "published",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "active",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "post--api-websites-id-banners",
+    "title": "POST /api/websites/[id]/banners 接口",
+    "method": "POST",
+    "path": "/api/websites/[id]/banners",
+    "category": "网站管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "POST - 创建新轮播图",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/websites/[id]/banners\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "published",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "active",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "delete--api-websites-id-banners-bannerId-",
+    "title": "DELETE /api/websites/[id]/banners/[bannerId] 接口",
+    "method": "DELETE",
+    "path": "/api/websites/[id]/banners/[bannerId]",
+    "category": "网站管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "DELETE - 删除轮播图",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/websites/[id]/banners/[bannerId]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "bannerId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-websites-id-banners-bannerId-",
+    "title": "GET /api/websites/[id]/banners/[bannerId] 接口",
+    "method": "GET",
+    "path": "/api/websites/[id]/banners/[bannerId]",
+    "category": "网站管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取轮播图详情",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/websites/[id]/banners/[bannerId]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "bannerId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--api-websites-id-banners-bannerId-",
+    "title": "PUT /api/websites/[id]/banners/[bannerId] 接口",
+    "method": "PUT",
+    "path": "/api/websites/[id]/banners/[bannerId]",
+    "category": "网站管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "PUT - 更新轮播图",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/api/websites/[id]/banners/[bannerId]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      },
+      {
+        "name": "bannerId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-info-management-about-us",
+    "title": "GET /api/info-management/about-us 接口",
+    "method": "GET",
+    "path": "/api/info-management/about-us",
+    "category": "信息管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取所有关于我们信息",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/info-management/about-us\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-info-management-about-us",
+    "title": "POST /api/info-management/about-us 接口",
+    "method": "POST",
+    "path": "/api/info-management/about-us",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST - 创建新的关于我们信息",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/info-management/about-us\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "delete--api-info-management-about-us-id-",
+    "title": "DELETE /api/info-management/about-us/[id] 接口",
+    "method": "DELETE",
+    "path": "/api/info-management/about-us/[id]",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE - 删除关于我们信息",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/info-management/about-us/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-info-management-about-us-id-",
+    "title": "GET /api/info-management/about-us/[id] 接口",
+    "method": "GET",
+    "path": "/api/info-management/about-us/[id]",
+    "category": "信息管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取特定关于我们信息",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/info-management/about-us/[id]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--api-info-management-about-us-id-",
+    "title": "PUT /api/info-management/about-us/[id] 接口",
+    "method": "PUT",
+    "path": "/api/info-management/about-us/[id]",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "PUT - 更新关于我们信息",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/api/info-management/about-us/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-info-management-contact-info",
+    "title": "GET /api/info-management/contact-info 接口",
+    "method": "GET",
+    "path": "/api/info-management/contact-info",
+    "category": "信息管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取所有联系方式",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/info-management/contact-info\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-info-management-contact-info",
+    "title": "POST /api/info-management/contact-info 接口",
+    "method": "POST",
+    "path": "/api/info-management/contact-info",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST - 创建新的联系方式",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/info-management/contact-info\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "delete--api-info-management-contact-info-id-",
+    "title": "DELETE /api/info-management/contact-info/[id] 接口",
+    "method": "DELETE",
+    "path": "/api/info-management/contact-info/[id]",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE - 删除联系方式",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/info-management/contact-info/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-info-management-contact-info-id-",
+    "title": "GET /api/info-management/contact-info/[id] 接口",
+    "method": "GET",
+    "path": "/api/info-management/contact-info/[id]",
+    "category": "信息管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取特定联系方式",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/info-management/contact-info/[id]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--api-info-management-contact-info-id-",
+    "title": "PUT /api/info-management/contact-info/[id] 接口",
+    "method": "PUT",
+    "path": "/api/info-management/contact-info/[id]",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "PUT - 更新联系方式",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/api/info-management/contact-info/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-info-management-group-chats",
+    "title": "GET /api/info-management/group-chats 接口",
+    "method": "GET",
+    "path": "/api/info-management/group-chats",
+    "category": "信息管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取所有群聊",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/info-management/group-chats\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-info-management-group-chats",
+    "title": "POST /api/info-management/group-chats 接口",
+    "method": "POST",
+    "path": "/api/info-management/group-chats",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST - 创建新的群聊",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/info-management/group-chats\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "delete--api-info-management-group-chats-id-",
+    "title": "DELETE /api/info-management/group-chats/[id] 接口",
+    "method": "DELETE",
+    "path": "/api/info-management/group-chats/[id]",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE - 删除群聊",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/info-management/group-chats/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-info-management-group-chats-id-",
+    "title": "GET /api/info-management/group-chats/[id] 接口",
+    "method": "GET",
+    "path": "/api/info-management/group-chats/[id]",
+    "category": "信息管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取特定群聊",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/info-management/group-chats/[id]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--api-info-management-group-chats-id-",
+    "title": "PUT /api/info-management/group-chats/[id] 接口",
+    "method": "PUT",
+    "path": "/api/info-management/group-chats/[id]",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "PUT - 更新群聊",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/api/info-management/group-chats/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-info-management-media-platforms",
+    "title": "GET /api/info-management/media-platforms 接口",
+    "method": "GET",
+    "path": "/api/info-management/media-platforms",
+    "category": "信息管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取所有媒体平台",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/info-management/media-platforms\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-info-management-media-platforms",
+    "title": "POST /api/info-management/media-platforms 接口",
+    "method": "POST",
+    "path": "/api/info-management/media-platforms",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST - 创建新的媒体平台",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/info-management/media-platforms\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "delete--api-info-management-media-platforms-id-",
+    "title": "DELETE /api/info-management/media-platforms/[id] 接口",
+    "method": "DELETE",
+    "path": "/api/info-management/media-platforms/[id]",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE - 删除媒体平台",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/info-management/media-platforms/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-info-management-media-platforms-id-",
+    "title": "GET /api/info-management/media-platforms/[id] 接口",
+    "method": "GET",
+    "path": "/api/info-management/media-platforms/[id]",
+    "category": "信息管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取特定媒体平台",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/info-management/media-platforms/[id]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--api-info-management-media-platforms-id-",
+    "title": "PUT /api/info-management/media-platforms/[id] 接口",
+    "method": "PUT",
+    "path": "/api/info-management/media-platforms/[id]",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "PUT - 更新媒体平台",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/api/info-management/media-platforms/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-info-management-projects",
+    "title": "GET /api/info-management/projects 接口",
+    "method": "GET",
+    "path": "/api/info-management/projects",
+    "category": "信息管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取所有项目",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/info-management/projects\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-info-management-projects",
+    "title": "POST /api/info-management/projects 接口",
+    "method": "POST",
+    "path": "/api/info-management/projects",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST - 创建新的项目",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/info-management/projects\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "delete--api-info-management-projects-id-",
+    "title": "DELETE /api/info-management/projects/[id] 接口",
+    "method": "DELETE",
+    "path": "/api/info-management/projects/[id]",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE - 删除项目",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/info-management/projects/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-info-management-projects-id-",
+    "title": "GET /api/info-management/projects/[id] 接口",
+    "method": "GET",
+    "path": "/api/info-management/projects/[id]",
+    "category": "信息管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取特定项目",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/info-management/projects/[id]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--api-info-management-projects-id-",
+    "title": "PUT /api/info-management/projects/[id] 接口",
+    "method": "PUT",
+    "path": "/api/info-management/projects/[id]",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "PUT - 更新项目",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/api/info-management/projects/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-info-management-sub-sites",
+    "title": "GET /api/info-management/sub-sites 接口",
+    "method": "GET",
+    "path": "/api/info-management/sub-sites",
+    "category": "信息管理",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET /api/info-management/sub-sites",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/info-management/sub-sites\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "public",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "put--api-info-management-sub-sites-id-",
+    "title": "PUT /api/info-management/sub-sites/[id] 接口",
+    "method": "PUT",
+    "path": "/api/info-management/sub-sites/[id]",
+    "category": "信息管理",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "PUT /api/info-management/sub-sites/[id]",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/api/info-management/sub-sites/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-donors",
+    "title": "GET /api/donors 接口",
+    "method": "GET",
+    "path": "/api/donors",
+    "category": "捐赠名单",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取所有捐赠人员列表（公开访问，通过CORS限制）",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/donors\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-donors",
+    "title": "POST /api/donors 接口",
+    "method": "POST",
+    "path": "/api/donors",
+    "category": "捐赠名单",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST - 新增捐赠人员",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/donors\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-donors-batch",
+    "title": "POST /api/donors/batch 接口",
+    "method": "POST",
+    "path": "/api/donors/batch",
+    "category": "捐赠名单",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST /api/donors/batch",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/donors/batch\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "delete--api-login-logs",
+    "title": "DELETE /api/login-logs 接口",
+    "method": "DELETE",
+    "path": "/api/login-logs",
+    "category": "登录日志",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "DELETE /api/login-logs",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/login-logs\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "isActive",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "page",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "userId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "email",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "ipAddress",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "startDate",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "endDate",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-login-logs",
+    "title": "GET /api/login-logs 接口",
+    "method": "GET",
+    "path": "/api/login-logs",
+    "category": "登录日志",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "GET /api/login-logs",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/login-logs\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "isActive",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "page",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "userId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "email",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "ipAddress",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "startDate",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "endDate",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-login-logs",
+    "title": "POST /api/login-logs 接口",
+    "method": "POST",
+    "path": "/api/login-logs",
+    "category": "登录日志",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST方法 - 记录登录日志",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/login-logs\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "isActive",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "page",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "userId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "email",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "ipAddress",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "startDate",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "endDate",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-login-logs-logout-sessionId-",
+    "title": "GET /api/login-logs/logout/[sessionId] 接口",
+    "method": "GET",
+    "path": "/api/login-logs/logout/[sessionId]",
+    "category": "登录日志",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "获取会话信息",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/login-logs/logout/[sessionId]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "sessionId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "post--api-login-logs-logout-sessionId-",
+    "title": "POST /api/login-logs/logout/[sessionId] 接口",
+    "method": "POST",
+    "path": "/api/login-logs/logout/[sessionId]",
+    "category": "登录日志",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "强制登出",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/login-logs/logout/[sessionId]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "sessionId",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-system-settings",
+    "title": "GET /api/system-settings 接口",
+    "method": "GET",
+    "path": "/api/system-settings",
+    "category": "系统设置",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET /api/system-settings - 获取系统设置列表",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/system-settings\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "page",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "category",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-system-settings",
+    "title": "POST /api/system-settings 接口",
+    "method": "POST",
+    "path": "/api/system-settings",
+    "category": "系统设置",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "POST /api/system-settings - 创建系统设置",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/system-settings\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "page",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "category",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "search",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "delete--api-system-settings-id-",
+    "title": "DELETE /api/system-settings/[id] 接口",
+    "method": "DELETE",
+    "path": "/api/system-settings/[id]",
+    "category": "系统设置",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "删除系统设置",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/system-settings/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-system-settings-id-",
+    "title": "GET /api/system-settings/[id] 接口",
+    "method": "GET",
+    "path": "/api/system-settings/[id]",
+    "category": "系统设置",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "获取单个系统设置",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/system-settings/[id]\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "put--api-system-settings-id-",
+    "title": "PUT /api/system-settings/[id] 接口",
+    "method": "PUT",
+    "path": "/api/system-settings/[id]",
+    "category": "系统设置",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "更新系统设置",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X PUT \"https://<域名>/api/system-settings/[id]\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": [
+      {
+        "name": "id",
+        "required": true,
+        "description": "路径参数"
+      }
+    ]
+  },
+  {
+    "id": "get--api-system-settings-audit-log",
+    "title": "GET /api/system-settings/audit-log 接口",
+    "method": "GET",
+    "path": "/api/system-settings/audit-log",
+    "category": "系统设置",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "获取审计日志列表",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/system-settings/audit-log\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "settingId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "userId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "page",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "startDate",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "endDate",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "delete--api-system-settings-blocked-items",
+    "title": "DELETE /api/system-settings/blocked-items 接口",
+    "method": "DELETE",
+    "path": "/api/system-settings/blocked-items",
+    "category": "系统设置",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "DELETE - 从黑名单移除",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X DELETE \"https://<域名>/api/system-settings/blocked-items\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "id",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-system-settings-blocked-items",
+    "title": "GET /api/system-settings/blocked-items 接口",
+    "method": "GET",
+    "path": "/api/system-settings/blocked-items",
+    "category": "系统设置",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET - 获取黑名单列表",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/system-settings/blocked-items\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "id",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-system-settings-blocked-items",
+    "title": "POST /api/system-settings/blocked-items 接口",
+    "method": "POST",
+    "path": "/api/system-settings/blocked-items",
+    "category": "系统设置",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "POST - 添加到黑名单",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/system-settings/blocked-items\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "id",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-system-settings-test-cron-secret",
+    "title": "POST /api/system-settings/test-cron-secret 接口",
+    "method": "POST",
+    "path": "/api/system-settings/test-cron-secret",
+    "category": "系统设置",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "本地校验 CRON_SECRET 配置格式与长度是否可用。",
+    "requestHeaders": "Content-Type: application/json\nCookie: <管理员登录会话 Cookie>",
+    "requestBody": "{}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/system-settings/test-cron-secret\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-system-settings-test-email",
+    "title": "POST /api/system-settings/test-email 接口",
+    "method": "POST",
+    "path": "/api/system-settings/test-email",
+    "category": "系统设置",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "向 alert_email_to（或指定收件人）发送测试邮件，验证 SMTP 配置。",
+    "requestHeaders": "Content-Type: application/json\nCookie: <管理员登录会话 Cookie>",
+    "requestBody": "{}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/system-settings/test-email\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-system-settings-test-github",
+    "title": "POST /api/system-settings/test-github 接口",
+    "method": "POST",
+    "path": "/api/system-settings/test-github",
+    "category": "系统设置",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "使用当前配置的 GitHub Token 调用一次 GitHub API，验证凭据有效性。",
+    "requestHeaders": "Content-Type: application/json\nCookie: <管理员登录会话 Cookie>",
+    "requestBody": "{}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/system-settings/test-github\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-system-settings-test-webhook",
+    "title": "POST /api/system-settings/test-webhook 接口",
+    "method": "POST",
+    "path": "/api/system-settings/test-webhook",
+    "category": "系统设置",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "向已配置的 Webhook 地址发送一条测试消息。",
+    "requestHeaders": "Content-Type: application/json\nCookie: <管理员登录会话 Cookie>",
+    "requestBody": "{}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/system-settings/test-webhook\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-system-settings-utils",
+    "title": "GET /api/system-settings/utils 接口",
+    "method": "GET",
+    "path": "/api/system-settings/utils",
+    "category": "系统设置",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "获取系统设置分类",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/system-settings/utils\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "category",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "settingId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "value",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-system-settings-utils",
+    "title": "POST /api/system-settings/utils 接口",
+    "method": "POST",
+    "path": "/api/system-settings/utils",
+    "category": "系统设置",
+    "auth": "user",
+    "authLabel": "登录用户会话",
+    "description": "批量操作",
+    "requestHeaders": "Cookie: <登录会话 Cookie>\n# 浏览器登录后自动携带\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/system-settings/utils\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "category",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "settingId",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "value",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-admin-alerts",
+    "title": "GET /api/admin/alerts 接口",
+    "method": "GET",
+    "path": "/api/admin/alerts",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "告警中心：最近 100 条告警记录（时间、通道、事件、内容、成功/失败）与 Webhook、告警邮件通道状态。",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/admin/alerts\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-admin-alerts",
+    "title": "POST /api/admin/alerts 接口",
+    "method": "POST",
+    "path": "/api/admin/alerts",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "重发指定告警记录到全部已配置通道。",
+    "requestHeaders": "Content-Type: application/json\nCookie: <管理员登录会话 Cookie>",
+    "requestBody": "{\n  \"action\": \"resend\",\n  \"id\": \"alert_1767225600000_ab12cd\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/admin/alerts\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Cookie: <管理员登录会话 Cookie>\" \\\n  -d '{\"action\":\"resend\",\"id\":\"alert_...\"}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-admin-auto-task",
+    "title": "GET /api/admin/auto-task 接口",
+    "method": "GET",
+    "path": "/api/admin/auto-task",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "面板自动任务状态：最近一次执行结果与最近 30 次历史（含任务类型、触发方式、探针、备份、清理、到期提醒）。",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/admin/auto-task\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-admin-auto-task",
+    "title": "POST /api/admin/auto-task 接口",
+    "method": "POST",
+    "path": "/api/admin/auto-task",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "在管理员登录态下立即执行一次面板自动任务（等价于手动触发 keep-alive，不暴露 CRON 密钥）。",
+    "requestHeaders": "Content-Type: application/json\nCookie: <管理员登录会话 Cookie>",
+    "requestBody": "{ \"action\": \"run\" }",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/admin/auto-task\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Cookie: <管理员登录会话 Cookie>\" \\\n  -d '{\"action\":\"run\"}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-admin-dashboard-activities",
+    "title": "GET /api/admin/dashboard/activities 接口",
+    "method": "GET",
+    "path": "/api/admin/dashboard/activities",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "仪表板最近动态：软件更新、版本发布、激活等最近事件流。",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/admin/dashboard/activities\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [
+      {
+        "name": "limit",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "days",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-admin-dashboard-stats",
+    "title": "GET /api/admin/dashboard/stats 接口",
+    "method": "GET",
+    "path": "/api/admin/dashboard/stats",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "仪表板统计：软件数、激活码数、访问量合计、最近 7 天行为趋势等。",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/admin/dashboard/stats\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-admin-db-backup",
+    "title": "GET /api/admin/db-backup 接口",
+    "method": "GET",
+    "path": "/api/admin/db-backup",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "获取备份历史（含每条备份的存储位置与备库副本标记）。action=download 时返回指定备份内容。",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/admin/db-backup\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [
+      {
+        "name": "action",
+        "required": false,
+        "description": "download：按 backupId 下载备份文件"
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-admin-db-backup",
+    "title": "POST /api/admin/db-backup 接口",
+    "method": "POST",
+    "path": "/api/admin/db-backup",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "备份操作。action 取值：backup（立即备份一次）、restore（恢复备份到指定候选库，需 confirmName 与目标库名一致，恢复前自动做 pre-restore 快照）。",
+    "requestHeaders": "Content-Type: application/json\nCookie: <管理员登录会话 Cookie>",
+    "requestBody": "{\n  \"action\": \"restore\",\n  \"backupId\": \"bk_1767225600000_ab12cd\",\n  \"targetId\": \"neon-new\",\n  \"confirmName\": \"neon-new 库名\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/admin/db-backup\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Cookie: <管理员登录会话 Cookie>\" \\\n  -d '{\"action\":\"backup\"}'",
+    "queryParams": [
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "id",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-admin-db-behavior-merge",
+    "title": "GET /api/admin/db-behavior-merge 接口",
+    "method": "GET",
+    "path": "/api/admin/db-behavior-merge",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "获取用户行为数据合并工具状态与候选库信息。",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/admin/db-behavior-merge\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-admin-db-behavior-merge",
+    "title": "POST /api/admin/db-behavior-merge 接口",
+    "method": "POST",
+    "path": "/api/admin/db-behavior-merge",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "用户行为数据合并。action 取值：preview（预览待合并数量，不写入）、merge（把来源库的 software_usage / device_connections 幂等合并进目标库，重复执行只补差额）。",
+    "requestHeaders": "Content-Type: application/json\nCookie: <管理员登录会话 Cookie>",
+    "requestBody": "{\n  \"action\": \"preview\",\n  \"sourceId\": \"neon-new\",\n  \"targetId\": \"neon-old\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/admin/db-behavior-merge\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Cookie: <管理员登录会话 Cookie>\" \\\n  -d '{\"action\":\"preview\",\"sourceId\":\"neon-new\",\"targetId\":\"neon-old\"}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-admin-db-failover",
+    "title": "GET /api/admin/db-failover 接口",
+    "method": "GET",
+    "path": "/api/admin/db-failover",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "获取多数据库故障转移状态与配置视图（主库、候选库、运行参数 tuning、最近探测结果）。",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/admin/db-failover\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-admin-db-failover",
+    "title": "POST /api/admin/db-failover 接口",
+    "method": "POST",
+    "path": "/api/admin/db-failover",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "故障转移操作。action 取值：save（保存编辑后的配置与运行参数，服务端校验失败返回 400）、probe（立即探测一轮）、switch（手动切换活跃库）、reload（重新加载配置）。",
+    "requestHeaders": "Content-Type: application/json\nCookie: <管理员登录会话 Cookie>",
+    "requestBody": "{\n  \"action\": \"save\",\n  \"config\": {\n    \"primaryId\": \"neon-old\",\n    \"candidates\": [\n      { \"id\": \"neon-old\", \"name\": \"主库\", \"url\": \"postgresql://...\", \"enabled\": true, \"note\": \"\" },\n      { \"id\": \"neon-new\", \"name\": \"备库\", \"url\": \"postgresql://...\", \"enabled\": true, \"note\": \"\" }\n    ],\n    \"tuning\": {\n      \"probeTimeoutMs\": 5000,\n      \"probeMaxAttempts\": 2,\n      \"probeRetryDelayMs\": 500,\n      \"failureThreshold\": 3,\n      \"monitorIntervalMs\": 60000,\n      \"autoFailover\": true,\n      \"autoFailback\": true\n    }\n  }\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/admin/db-failover\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Cookie: <管理员登录会话 Cookie>\" \\\n  -d '{\"action\":\"probe\"}'",
+    "queryParams": [
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-admin-panel-health",
+    "title": "GET /api/admin/panel-health 接口",
+    "method": "GET",
+    "path": "/api/admin/panel-health",
+    "category": "后台运维",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "面板运行状态聚合快照：故障转移、备份、自动任务、告警通道、审计日志与激活码提醒状态，供仪表板「运行状态」卡片使用。",
+    "requestHeaders": "Cookie: <管理员登录会话 Cookie>\n# 从浏览器登录后台后自动携带，接口不支持跨站直接调用",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": {\n    \"failover\": { \"activeName\": \"主库\", \"switchCount\": 2, \"healthy\": true },\n    \"backup\": { \"last\": { \"createdAt\": \"...\", \"status\": \"success\", \"standbyMirror\": true } },\n    \"autoTask\": { \"last\": { \"at\": \"...\", \"success\": true } },\n    \"alerts\": { \"webhookEnabled\": true, \"emailEnabled\": false }\n  }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/admin/panel-health\" -H \"Cookie: <管理员登录会话 Cookie>\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-cron-db-backup",
+    "title": "GET /api/cron/db-backup 接口",
+    "method": "GET",
+    "path": "/api/cron/db-backup",
+    "category": "定时任务",
+    "auth": "cron",
+    "authLabel": "CRON 密钥",
+    "description": "数据库备份（独立定时入口）：执行一次全量备份并写入备库副本。GET 默认返回最近备份信息，?history=1 返回历史列表。",
+    "requestHeaders": "Authorization: Bearer <CRON_SECRET>",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -H \"Authorization: Bearer $CRON_SECRET\" \"https://<域名>/api/cron/db-backup\"",
+    "queryParams": [
+      {
+        "name": "token",
+        "required": true,
+        "description": "CRON_SECRET，也可用 Authorization: Bearer 传递"
+      },
+      {
+        "name": "history",
+        "required": false,
+        "description": "\"1\" 只返回备份历史，不执行备份"
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-cron-db-backup",
+    "title": "POST /api/cron/db-backup 接口",
+    "method": "POST",
+    "path": "/api/cron/db-backup",
+    "category": "定时任务",
+    "auth": "cron",
+    "authLabel": "CRON 密钥",
+    "description": "强制立即执行一次数据库备份（同样需要 CRON 密钥）。",
+    "requestHeaders": "Authorization: Bearer <CRON_SECRET>",
+    "requestBody": "{}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST -H \"Authorization: Bearer $CRON_SECRET\" \"https://<域名>/api/cron/db-backup\"",
+    "queryParams": [
+      {
+        "name": "history",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-cron-github-sync",
+    "title": "GET /api/cron/github-sync 接口",
+    "method": "GET",
+    "path": "/api/cron/github-sync",
+    "category": "定时任务",
+    "auth": "cron",
+    "authLabel": "CRON 密钥",
+    "description": "GET /api/cron/github-sync",
+    "requestHeaders": "Authorization: Bearer <CRON_SECRET>\n# 或 URL 参数 ?token=<CRON_SECRET>",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/cron/github-sync\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-cron-github-sync",
+    "title": "POST /api/cron/github-sync 接口",
+    "method": "POST",
+    "path": "/api/cron/github-sync",
+    "category": "定时任务",
+    "auth": "cron",
+    "authLabel": "CRON 密钥",
+    "description": "POST /api/cron/github-sync",
+    "requestHeaders": "Authorization: Bearer <CRON_SECRET>\n# 或 URL 参数 ?token=<CRON_SECRET>\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/cron/github-sync\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-cron-keep-alive",
+    "title": "GET /api/cron/keep-alive 接口",
+    "method": "GET",
+    "path": "/api/cron/keep-alive",
+    "category": "定时任务",
+    "auth": "cron",
+    "authLabel": "CRON 密钥",
+    "description": "面板自动任务：数据库探针、每日备份（每天首次调用自动执行）、审计日志 30 天清理、激活码到期提醒、告警分发。供外部定时任务（1Panel / crontab / Vercel Cron）每日调用。",
+    "requestHeaders": "Authorization: Bearer <CRON_SECRET>",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": {\n    \"timestamp\": \"2027-01-01T00:00:00.000Z\",\n    \"probes\": [ { \"id\": \"neon-old\", \"name\": \"主库\", \"reachable\": true, \"latencyMs\": 38 } ],\n    \"failover\": { \"activeId\": \"neon-old\", \"activeName\": \"主库\" },\n    \"backup\": { \"ran\": true, \"status\": \"success\", \"record\": { \"filename\": \"backup-xxx.json.gz\", \"rowCount\": 12345 } },\n    \"auditDeleted\": 0,\n    \"expiryReminders\": { \"notified\": 0 }\n  }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -H \"Authorization: Bearer $CRON_SECRET\" \"https://<域名>/api/cron/keep-alive\"",
+    "queryParams": [
+      {
+        "name": "token",
+        "required": true,
+        "description": "CRON_SECRET，也可用 Authorization: Bearer 传递"
+      },
+      {
+        "name": "alert",
+        "required": false,
+        "description": "\"1\" 时无论结果如何发送一次测试告警"
+      },
+      {
+        "name": "backup",
+        "required": false,
+        "description": "\"0\" 跳过本次自动备份；\"1\" 立即强制备份一次"
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-cron-keep-alive",
+    "title": "POST /api/cron/keep-alive 接口",
+    "method": "POST",
+    "path": "/api/cron/keep-alive",
+    "category": "定时任务",
+    "auth": "cron",
+    "authLabel": "CRON 密钥",
+    "description": "面板自动任务端点（原「Supabase 保活」任务，路由与调用方式保持不变） 每次调用依次执行： 1) Supabase 保活探针：通过 PostgREST（HTTPS）发起真实查询，避免 Free 项目 7 天无活动被暂停 2) 多数据库故障转移健康探测：主库不可用自动切备库 / 恢复自动回切 / Webhook 告警 3) 每日自动备份（当日首次调用） 4) 审计日志自动清理：删除 system_settings_audit_log 中超过 30 天的记录 调用方：1Panel / Linux crontab / Vercel Cron / 管理后台 鉴权：与 /api/cron/github-sync 完全一致（Cron Secret / API Key / Vercel Cron / 管理员会话） 告警：探针失败时复用项目现有 Webhook 通道（钉钉/企微/飞书/自定义）推送",
+    "requestHeaders": "Authorization: Bearer <CRON_SECRET>\n# 或 URL 参数 ?token=<CRON_SECRET>\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/cron/keep-alive\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "alert",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "backup",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-cron-quark-sync",
+    "title": "GET /api/cron/quark-sync 接口",
+    "method": "GET",
+    "path": "/api/cron/quark-sync",
+    "category": "定时任务",
+    "auth": "cron",
+    "authLabel": "CRON 密钥",
+    "description": "夸克网盘归档调度接口 GET  : 列出待上传任务（由服务器执行器轮询领取） POST : 领取 / 完成 / 失败回执 鉴权与 /api/cron/github-sync 完全一致：Cron Secret / API Key / Vercel Cron / 管理员会话 注意：本接口不处理任何文件与夸克凭证，只做任务状态记录",
+    "requestHeaders": "Authorization: Bearer <CRON_SECRET>\n# 或 URL 参数 ?token=<CRON_SECRET>",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/cron/quark-sync\" \\\n  -H \"Content-Type: application/json\" \\",
+    "queryParams": [
+      {
+        "name": "token",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "secret",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "key",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-cron-quark-sync",
+    "title": "POST /api/cron/quark-sync 接口",
+    "method": "POST",
+    "path": "/api/cron/quark-sync",
+    "category": "定时任务",
+    "auth": "cron",
+    "authLabel": "CRON 密钥",
+    "description": "夸克网盘归档调度接口 GET  : 列出待上传任务（由服务器执行器轮询领取） POST : 领取 / 完成 / 失败回执 鉴权与 /api/cron/github-sync 完全一致：Cron Secret / API Key / Vercel Cron / 管理员会话 注意：本接口不处理任何文件与夸克凭证，只做任务状态记录",
+    "requestHeaders": "Authorization: Bearer <CRON_SECRET>\n# 或 URL 参数 ?token=<CRON_SECRET>\nContent-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/cron/quark-sync\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [
+      {
+        "name": "token",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "secret",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "key",
+        "required": false,
+        "description": ""
+      },
+      {
+        "name": "action",
+        "required": false,
+        "description": ""
+      }
+    ],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-mcp",
+    "title": "GET /api/mcp 接口",
+    "method": "GET",
+    "path": "/api/mcp",
+    "category": "MCP",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "MCP（Model Context Protocol）端点。GET 用于 SSE 通道建立；POST 为 JSON-RPC 请求入口，供 MCP 客户端接入。",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS \"https://<域名>/api/mcp\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-mcp",
+    "title": "POST /api/mcp 接口",
+    "method": "POST",
+    "path": "/api/mcp",
+    "category": "MCP",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "LACS API 的 MCP 端点（Streamable HTTP 的 JSON 响应模式）。 客户端配置示例（Cursor / Claude Desktop / Windsurf 等）： { \"mcpServers\": { \"lacs-admin\": { \"url\": \"https://<你的域名>/api/mcp\", \"headers\": { \"Authorization\": \"Bearer <管理面板生成的 Key>\" } } } } 安全要点见 lib/mcp/security.ts；写工具还必须先调用 lacs_request_confirmation。 访问密钥与总开关都存数据库（system_settings），在管理面板「系统设置 → MCP 服务」配置。 未配置任何 Key 或总开关关闭时端点返回 503（fail-closed），不会退回匿名或复用 API_KEY。",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"...\": \"请求体字段见源码，未收录字段说明\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/mcp\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "get--api-appuserId",
+    "title": "GET /api/appuserId 接口",
+    "method": "GET",
+    "path": "/api/appuserId",
+    "category": "工具与其他",
+    "auth": "public",
+    "authLabel": "公开",
+    "description": "GET /api/appuserId",
+    "requestHeaders": "（无需特殊请求头）",
+    "requestBody": "（无请求体）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X GET \"https://<域名>/api/appuserId\"",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-realtime-seal",
+    "title": "POST /api/realtime/seal 接口",
+    "method": "POST",
+    "path": "/api/realtime/seal",
+    "category": "工具与其他",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "签发 Neon Realtime sealed query（bearer token，禁止缓存）。支持管理员会话或服务端 API Key 鉴权。",
+    "requestHeaders": "Content-Type: application/json\nAuthorization: Bearer <API_KEY> 或管理员会话 Cookie",
+    "requestBody": "{\n  \"sql\": \"select count(*) from software where is_active = true\"\n}",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/realtime/seal\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Authorization: Bearer $API_KEY\" \\\n  -d '{\"sql\":\"select count(*) from software\"}'",
+    "queryParams": [],
+    "pathParams": []
+  },
+  {
+    "id": "post--api-upload-proxy",
+    "title": "POST /api/upload-proxy 接口",
+    "method": "POST",
+    "path": "/api/upload-proxy",
+    "category": "工具与其他",
+    "auth": "admin",
+    "authLabel": "管理员登录态",
+    "description": "上传代理：把图片等文件转发到对象存储，返回外链地址。需要管理员登录态。",
+    "requestHeaders": "Content-Type: multipart/form-data\nCookie: <管理员登录会话 Cookie>",
+    "requestBody": "# multipart/form-data 字段：file（二进制）",
+    "responseSuccess": "{\n  \"success\": true,\n  \"data\": { ... }\n}",
+    "responseError": "{\n  \"success\": false,\n  \"error\": \"错误信息\"\n}",
+    "curl": "curl -sS -X POST \"https://<域名>/api/upload-proxy\" \\\n  -H \"Cookie: <管理员登录会话 Cookie>\" \\\n  -F \"file=@logo.png\"",
+    "queryParams": [],
+    "pathParams": []
   }
 ]

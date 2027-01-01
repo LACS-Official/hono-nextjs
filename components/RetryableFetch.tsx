@@ -52,7 +52,7 @@ const RetryableFetch: React.FC<RetryableFetchProps> = ({
       if (onSuccess) onSuccess(result)
       
       if (isRetry) {
-        toast({ title: "重试成功！" })
+        toast({ title: "重试成功" })
       }
     } catch (err) {
       const error = err as Error

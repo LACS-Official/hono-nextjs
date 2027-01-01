@@ -583,10 +583,10 @@ export default function WebsiteAnnouncementsPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="info">常规通知 (Info)</SelectItem>
-                      <SelectItem value="warning">提醒警示 (Warning)</SelectItem>
-                      <SelectItem value="error">重大警报 (Error)</SelectItem>
-                      <SelectItem value="success">好消息/更新 (Success)</SelectItem>
+                      <SelectItem value="info">常规通知</SelectItem>
+                      <SelectItem value="warning">提醒警示</SelectItem>
+                      <SelectItem value="error">重大警报</SelectItem>
+                      <SelectItem value="success">好消息/更新</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

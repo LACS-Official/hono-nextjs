@@ -336,7 +336,7 @@ export default function WebsiteDetailPage() {
         {/* 轮播图管理入口 */}
         <Card className="hover:border-blue-500/40 transition-colors shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">轮播图与横幅 (Banners)</CardTitle>
+            <CardTitle className="text-sm font-medium">轮播图与横幅</CardTitle>
             <ImageIcon className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent className="space-y-3">
@@ -361,7 +361,7 @@ export default function WebsiteDetailPage() {
         {/* 公告管理入口 */}
         <Card className="hover:border-blue-500/40 transition-colors shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">网站公告 (Announcements)</CardTitle>
+            <CardTitle className="text-sm font-medium">网站公告</CardTitle>
             <Bell className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent className="space-y-3">
@@ -429,7 +429,7 @@ export default function WebsiteDetailPage() {
             </div>
 
             <div className="p-3 rounded-xl bg-muted/30 border">
-              <dt className="text-muted-foreground font-medium">主域名绑定 (Domain)</dt>
+              <dt className="text-muted-foreground font-medium">主域名绑定</dt>
               <dd className="font-mono text-sm font-semibold mt-1 truncate">{website.domain}</dd>
             </div>
 
@@ -548,7 +548,7 @@ export default function WebsiteDetailPage() {
               确认彻底删除该网站？
             </AlertDialogTitle>
             <AlertDialogDescription>
-              此操作将级联删除该网站关联的全部横幅轮播图与公告数据，操作不可撤回！
+              此操作将级联删除该网站关联的全部横幅轮播图与公告数据，操作不可撤回
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

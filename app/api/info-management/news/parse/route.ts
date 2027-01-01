@@ -111,6 +111,79 @@ function isValidDate(s: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(s)
 }
 
+const IMGBED_BASE_URL = 'https://cfbed.sanyue.de'
+// 微信图片代理路由的公网地址（honoapi 生产域名）
+const WECHAT_IMAGE_PROXY_BASE = (process.env.WECHAT_IMAGE_PROXY_BASE || 'https://api-g.lacs.cc/api').replace(/\/+$/, '')
+
+/** 生成微信 CDN 图片的本站代理 URL（绕过防盗链） */
+function wechatProxyUrl(cover: string): string {
+  return `${WECHAT_IMAGE_PROXY_BASE}/wechat-image?url=${encodeURIComponent(cover)}`
+}
+
+/**
+ * 微信 CDN 图片防盗链：mmbiz.qpic.cn 外链到站外会显示"未经允许不可引用"占位图。
+ * 优先转存到自有图床（永久外链）；图床不可用时降级为 /api/wechat-image 代理 URL。
+ */
+async function rehostWechatCover(cover: string): Promise<{ url: string; error?: string }> {
+  if (!cover) return { url: cover }
+  try {
+    const u = new URL(cover)
+    const isWechatCdn = /(^|\.)qpic\.cn$/.test(u.hostname) || /(^|\.)qq\.com$/.test(u.hostname)
+    if (!isWechatCdn) return { url: cover }
+
+    // 降级路径始终可用：本站代理路由
+    const proxyUrl = wechatProxyUrl(cover)
+
+    const token = process.env.IMGBED_TOKEN
+    if (!token) {
+      return { url: proxyUrl, error: '未配置 IMGBED_TOKEN，已使用站内代理展示封面（配置有效图床后可获永久外链）' }
+    }
+
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15000)
+    const imgRes = await fetch(cover, {
+      headers: {
+        'User-Agent': FETCH_UA,
+        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+        // 故意不带 Referer：微信防盗链仅拦站外引用，服务端直取可用
+      },
+      signal: controller.signal,
+    })
+    clearTimeout(timer)
+    if (!imgRes.ok) {
+      return { url: proxyUrl, error: `下载封面失败（HTTP ${imgRes.status}），已改用站内代理` }
+    }
+    const buf = Buffer.from(await imgRes.arrayBuffer())
+    if (buf.length < 1000) {
+      return { url: proxyUrl, error: '下载封面内容异常（文件过小），已改用站内代理' }
+    }
+
+    const ext = (cover.match(/\.(jpe?g|png|webp|gif)(?=$|\?)/i)?.[1] || 'jpg').toLowerCase()
+    const formData = new FormData()
+    formData.append('file', new Blob([new Uint8Array(buf)], { type: `image/${ext === 'jpg' ? 'jpeg' : ext}` }), `wechat-cover.${ext}`)
+    formData.append('uploadFolder', 'news-covers')
+
+    const uploadRes = await fetch(`${IMGBED_BASE_URL}/upload`, {
+      method: 'POST',
+      headers: { Authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}` },
+      body: formData,
+    })
+    if (!uploadRes.ok) {
+      const errText = await uploadRes.text().catch(() => '')
+      return { url: proxyUrl, error: `图床上传失败（HTTP ${uploadRes.status}），已改用站内代理。${errText.slice(0, 80)}` }
+    }
+    const result = await uploadRes.json()
+    const src = Array.isArray(result) && result[0]?.src
+    if (!src) {
+      return { url: proxyUrl, error: '图床返回格式异常，已改用站内代理' }
+    }
+    return { url: `${IMGBED_BASE_URL}${src}` }
+  } catch (err: any) {
+    if (err?.name === 'AbortError') return { url: wechatProxyUrl(cover), error: '下载封面超时（15 秒），已改用站内代理' }
+    return { url: wechatProxyUrl(cover), error: `封面转存失败（${err?.message || '未知错误'}），已改用站内代理` }
+  }
+}
+
 export async function POST(request: NextRequest) {
   // 认证：与动态管理其他写操作一致，仅限管理员
   const authResult = await authenticateRequest(request)
@@ -247,10 +320,16 @@ export async function POST(request: NextRequest) {
     )
   }
 
+  // 4) 微信封面防盗链：转存到自有图床
+  const rehost = await rehostWechatCover(result.cover)
+  result.cover = rehost.url
+  const coverWarning = rehost.error ? `封面转存失败（${rehost.error}），已保留微信原始链接，该链接在站外会显示防盗链占位图` : ''
+
   return NextResponse.json({
     success: true,
     data: result,
     aiUsed,
     ...(aiWarning ? { warning: aiWarning } : {}),
+    ...(coverWarning ? { coverWarning } : {}),
   })
 }

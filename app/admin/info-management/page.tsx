@@ -296,9 +296,8 @@ export default function InfoManagementPage() {
         }
         toast({
           title: '解析成功',
-          description: result.warning
-            ? `字段已回填${result.aiUsed ? '（AI 提炼摘要）' : ''}。注意：${result.warning}`
-            : `字段已回填${result.aiUsed ? '（AI 提炼摘要）' : ''}，请确认后保存`,
+          description: [result.warning, result.coverWarning].filter(Boolean).join(' ') ||
+            `字段已回填${result.aiUsed ? '（AI 提炼摘要）' : ''}，请确认后保存`,
         })
       } else {
         toast({ variant: 'destructive', title: '解析失败', description: result?.error || '未知错误，请稍后重试' })

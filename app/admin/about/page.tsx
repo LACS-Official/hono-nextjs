@@ -31,7 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { changelogData } from '@/lib/changelog-data'
 import { PageHeader } from '@/components/PageHeader'
 
-const APP_VERSION = `v${process.env.NEXT_PUBLIC_APP_VERSION || '1.7.0'}`
+const APP_VERSION = `v${process.env.NEXT_PUBLIC_APP_VERSION || '1.6.0'}`
 
 const STACK_ITEMS = [
   { label: '核心框架', value: 'Next.js 14 App Router + Hono', icon: Server },

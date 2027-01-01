@@ -98,8 +98,8 @@ export default function HomePage() {
           <div className="mb-6 flex justify-center">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs">
               <span className="flex h-2 w-2 rounded-full bg-blue-400 animate-pulse" />
-              <span className="font-semibold">v1.7.0 正式发布</span>
-              <span className="text-slate-400 hidden sm:inline">• 备份下载恢复、告警中心与到期提醒</span>
+              <span className="font-semibold">v1.6.0 正式发布</span>
+              <span className="text-slate-400 hidden sm:inline">• 备份下载恢复、告警中心与故障转移配置编辑</span>
             </div>
           </div>
 

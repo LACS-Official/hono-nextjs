@@ -119,8 +119,8 @@ const SoftwareCard: React.FC<SoftwareCardProps> = ({
       </CardContent>
 
       <CardFooter className="pt-3 border-t bg-muted/20 flex justify-between items-center text-xs text-muted-foreground">
-        <span>
-            {new Date(software.createdAt).toLocaleDateString()}
+        <span title="最新版本更新时间">
+            {software.updatedAt ? new Date(software.updatedAt).toLocaleDateString('zh-CN') : '-'}
         </span>
         
         <div className="flex gap-1">

@@ -87,8 +87,7 @@ export async function GET(
         const [updated] = await db
           .update(software)
           .set({
-            viewCount: sql`${software.viewCount} + 1`,
-            updatedAt: new Date()
+            viewCount: sql`${software.viewCount} + 1`
           })
           .where(eq(software.id, softwareId))
           .returning()
@@ -109,10 +108,12 @@ export async function GET(
     // 获取最新版本ID和下载链接
     let currentVersionId = null
     let latestDownloadUrl = null
+    let latestVersionReleaseDate: Date | null = null
     try {
       const latestVersionInfo = await getLatestVersionWithDownloadUrl(softwareId)
       currentVersionId = latestVersionInfo?.id || null
       latestDownloadUrl = latestVersionInfo?.downloadUrl || null
+      latestVersionReleaseDate = latestVersionInfo?.releaseDate || null
     } catch (error) {
       console.warn(`获取软件 ${softwareId} 最新版本信息失败:`, error)
     }
@@ -130,6 +131,9 @@ export async function GET(
       success: true,
       data: {
         ...updatedSoftwareInfo,
+        // 更新时间取最新稳定版本的发布日期，避免访问量变化导致时间不断刷新
+        updatedAt: latestVersionReleaseDate || updatedSoftwareInfo.updatedAt,
+        lastVersionUpdatedAt: latestVersionReleaseDate,
         currentVersionId,
         latestDownloadUrl,
         dynamicDownloadUrl,
@@ -248,8 +252,7 @@ export async function PUT(
         ...(typeof isActive === 'boolean' && { isActive }),
         ...(typeof sortOrder === 'number' && { sortOrder }),
         ...(logoUrl !== undefined && { logoUrl }),
-        metadata: mergedMetadata,
-        updatedAt: new Date()
+        metadata: mergedMetadata
       })
       .where(eq(software.id, softwareId))
       .returning()

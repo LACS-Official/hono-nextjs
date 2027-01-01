@@ -5,7 +5,7 @@
 
 import { unifiedDb as db, software, softwareVersionHistory } from '@/lib/unified-db-connection'
 import { eq, and, desc } from 'drizzle-orm'
-import { compareVersions, updateLatestVersion, isValidVersion } from '@/lib/version-manager'
+import { compareVersions, updateLatestVersion, isValidVersion, syncSoftwareUpdatedAt } from '@/lib/version-manager'
 import { initSystemConfigFromDb } from '@/lib/system-config-sync'
 
 export * from './github-constants'
@@ -419,9 +419,10 @@ export async function syncGithubReleasesToSoftware(options: SyncGithubOptions) {
     }
   }
 
-  // 5. 自动更新软件的当前最新版本
+  // 5. 自动更新软件的当前最新版本，并同步软件更新时间为最新版本发布日期
   try {
     await updateLatestVersion(softwareId)
+    await syncSoftwareUpdatedAt(softwareId)
   } catch (e) {
     console.warn('自动更新软件当前最新版本失败:', e)
   }
@@ -445,7 +446,6 @@ export async function syncGithubReleasesToSoftware(options: SyncGithubOptions) {
 
   const updateSoftwarePayload: Record<string, any> = {
     metadata: updatedGithubMetadata,
-    updatedAt: new Date(),
   }
 
   if (applyRepoInfo && repoInfo) {

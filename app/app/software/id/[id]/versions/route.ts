@@ -3,7 +3,7 @@ import { unifiedDb as db, software, softwareVersionHistory } from '@/lib/unified
 import { eq, desc } from 'drizzle-orm'
 import { corsResponse, handleOptions } from '@/lib/cors'
 import { authenticateRequest, isAuthorizedAdmin } from '@/lib/auth'
-import { updateLatestVersion, isValidVersion, getVersionType } from '@/lib/version-manager'
+import { updateLatestVersion, isValidVersion, getVersionType, syncSoftwareUpdatedAt } from '@/lib/version-manager'
 
 // OPTIONS 处理
 export async function OPTIONS(request: NextRequest) {
@@ -230,6 +230,13 @@ export async function POST(
       // 不影响版本添加的成功响应
     }
 
+    // 软件更新时间同步为最新版本发布日期
+    try {
+      await syncSoftwareUpdatedAt(softwareId)
+    } catch (error) {
+      console.warn('同步软件更新时间失败:', error)
+    }
+
     return corsResponse({
       success: true,
       data: newVersion,
@@ -295,9 +302,7 @@ export async function PUT(
     }
     
     // 构建更新数据
-    const updateData: any = {
-      updatedAt: new Date()
-    }
+    const updateData: any = {}
     
     if (currentVersion) {
       updateData.currentVersion = currentVersion

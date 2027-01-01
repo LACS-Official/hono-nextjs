@@ -17,7 +17,8 @@ import {
   Home,
   Layers,
   BarChart2,
-  MoreHorizontal
+  MoreHorizontal,
+  ArrowUpDown
 } from 'lucide-react'
 import {
   Table,
@@ -107,6 +108,26 @@ interface Filters {
   isActive: string
 }
 
+const SORT_OPTIONS = [
+  { value: 'sortOrder:asc', label: '默认排序' },
+  { value: 'updatedAt:desc', label: '更新时间 新→旧' },
+  { value: 'updatedAt:asc', label: '更新时间 旧→新' },
+  { value: 'createdAt:desc', label: '创建时间 新→旧' },
+  { value: 'createdAt:asc', label: '创建时间 旧→新' },
+  { value: 'viewCount:desc', label: '访问量 高→低' },
+  { value: 'viewCount:asc', label: '访问量 低→高' },
+  { value: 'name:asc', label: '名称 A→Z' },
+  { value: 'name:desc', label: '名称 Z→A' },
+]
+
+function formatUpdatedAt(value?: string | Date | null) {
+  if (!value) return '-'
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return '-'
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 export default function SoftwareManagement() {
   const router = useRouter()
   const { toast } = useToast()
@@ -123,6 +144,7 @@ export default function SoftwareManagement() {
     category: '',
     isActive: ''
   })
+  const [sortValue, setSortValue] = useState('sortOrder:asc')
   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([])
   const [viewMode, setViewMode] = useState<'table' | 'card'>('table')
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -180,9 +202,12 @@ export default function SoftwareManagement() {
   const fetchSoftware = async (page = pagination.current, pageSize = pagination.pageSize) => {
     setLoading(true)
     try {
+      const [sortBy, sortOrder] = sortValue.split(':')
       const params = new URLSearchParams({
         page: page.toString(),
         limit: pageSize.toString(),
+        sortBy,
+        sortOrder,
         ...(filters.search && { search: filters.search }),
         ...(filters.category && { category: filters.category }),
         ...(filters.isActive && { isActive: filters.isActive })
@@ -298,10 +323,10 @@ export default function SoftwareManagement() {
     // 这里采用: 更新 state -> 在 useEffect 中触发 (下面添加 useEffect)
   }
 
-  // 监听 filters 变化自动刷新 (可选，如果不想输入一个字就刷新，可以只监听 category 和 isActive)
+  // 监听筛选与排序变化自动刷新
   useEffect(() => {
       fetchSoftware(1, pagination.pageSize)
-  }, [filters.category, filters.isActive])
+  }, [filters.category, filters.isActive, sortValue])
 
 
   // 刷新数据
@@ -544,6 +569,19 @@ export default function SoftwareManagement() {
                           <SelectItem value="false">禁用</SelectItem>
                       </SelectContent>
                   </Select>
+                  <Select value={sortValue} onValueChange={setSortValue}>
+                      <SelectTrigger className="w-[160px]">
+                          <ArrowUpDown className="mr-1 h-3.5 w-3.5 text-muted-foreground" />
+                          <SelectValue placeholder="排序方式" />
+                      </SelectTrigger>
+                      <SelectContent>
+                          {SORT_OPTIONS.map((option) => (
+                              <SelectItem key={option.value} value={option.value}>
+                                  {option.label}
+                              </SelectItem>
+                          ))}
+                      </SelectContent>
+                  </Select>
                    <Button variant="ghost" size="icon" onClick={() => fetchSoftware(1, pagination.pageSize)}>
                         <Search className="h-4 w-4" />
                    </Button>
@@ -588,6 +626,7 @@ export default function SoftwareManagement() {
                                 <TableHead>分类</TableHead>
                                 <TableHead>详情</TableHead>
                                 <TableHead className="text-center">访问量</TableHead>
+                                <TableHead>更新时间</TableHead>
                                 <TableHead>状态</TableHead>
                                 <TableHead className="text-right">操作</TableHead>
                             </TableRow>
@@ -596,14 +635,14 @@ export default function SoftwareManagement() {
                             {loading ? (
                                 Array(5).fill(0).map((_, i) => (
                                     <TableRow key={i}>
-                                        <TableCell colSpan={8} className="h-12 text-center">
+                                        <TableCell colSpan={9} className="h-12 text-center">
                                             <div className="h-4 bg-muted animate-pulse rounded" />
                                         </TableCell>
                                     </TableRow>
                                 ))
                             ) : software.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                                    <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
                                         暂无数据
                                     </TableCell>
                                 </TableRow>
@@ -639,6 +678,9 @@ export default function SoftwareManagement() {
                                         </TableCell>
                                         <TableCell className="text-center">
                                             <div className="font-bold text-orange-500">{item.viewCount}</div>
+                                        </TableCell>
+                                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                                            {formatUpdatedAt(item.updatedAt)}
                                         </TableCell>
                                         <TableCell>
                                             <Badge variant={item.isActive ? "default" : "destructive"} className={item.isActive ? "bg-green-500 hover:bg-green-600" : ""}>

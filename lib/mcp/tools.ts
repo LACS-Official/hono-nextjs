@@ -22,6 +22,7 @@ import {
   deviceConnections,
 } from '@/lib/unified-db-connection'
 import { activationCodesDb, activationCodes } from '@/lib/activation-codes-db'
+import { syncSoftwareUpdatedAt } from '@/lib/version-manager'
 import { argsHash, issueConfirmation } from './security'
 
 export type McpScopeName = 'read' | 'write'
@@ -786,11 +787,12 @@ const createVersion: McpTool = {
     if (args.setCurrentVersion) {
       const updated = await unifiedDb
         .update(software)
-        .set({ currentVersion: args.version, updatedAt: new Date() })
+        .set({ currentVersion: args.version })
         .where(eq(software.id, target.id))
         .returning({ currentVersion: software.currentVersion })
       currentVersion = updated[0]?.currentVersion ?? null
     }
+    await syncSoftwareUpdatedAt(target.id)
     return ok({ created: rows[0], software: target.name, currentVersion })
   },
 }
@@ -866,10 +868,12 @@ const updateVersion: McpTool = {
       .where(eq(softwareVersionHistory.id, args.id))
       .returning({
         id: softwareVersionHistory.id,
+        softwareId: softwareVersionHistory.softwareId,
         version: softwareVersionHistory.version,
         isStable: softwareVersionHistory.isStable,
       })
     if (rows.length === 0) return fail(`未找到版本记录 id=${args.id}`)
+    await syncSoftwareUpdatedAt(rows[0].softwareId)
     return ok({ updated: rows[0] })
   },
 }
@@ -898,8 +902,13 @@ const deleteVersion: McpTool = {
     const rows = await unifiedDb
       .delete(softwareVersionHistory)
       .where(eq(softwareVersionHistory.id, args.id))
-      .returning({ id: softwareVersionHistory.id, version: softwareVersionHistory.version })
+      .returning({
+        id: softwareVersionHistory.id,
+        softwareId: softwareVersionHistory.softwareId,
+        version: softwareVersionHistory.version,
+      })
     if (rows.length === 0) return fail(`未找到版本记录 id=${args.id}`)
+    await syncSoftwareUpdatedAt(rows[0].softwareId)
     return ok({ deleted: rows[0] })
   },
 }
@@ -1037,7 +1046,7 @@ const updateSoftware: McpTool = {
   handler: async (args) => {
     const target = await findSoftware(args.name)
     if (!target) return fail(`未找到软件：${args.name}`)
-    const set: Record<string, unknown> = { updatedAt: new Date() }
+    const set: Record<string, unknown> = {}
     for (const key of [
       'nameEn',
       'description',

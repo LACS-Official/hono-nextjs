@@ -97,8 +97,8 @@ export async function getLatestVersionWithId(softwareId: number): Promise<{ id: 
  */
 export async function getLatestVersionsForSoftwareIds(
   softwareIds: number[]
-): Promise<Map<number, { id: number; version: string }>> {
-  const result = new Map<number, { id: number; version: string }>()
+): Promise<Map<number, { id: number; version: string; releaseDate: Date }>> {
+  const result = new Map<number, { id: number; version: string; releaseDate: Date }>()
   if (!softwareIds || softwareIds.length === 0) return result
 
   try {
@@ -129,7 +129,11 @@ export async function getLatestVersionsForSoftwareIds(
       if (sorted.length > 0) {
         result.set(sId, {
           id: sorted[0].id,
-          version: sorted[0].version
+          version: sorted[0].version,
+          releaseDate:
+            sorted[0].releaseDate instanceof Date
+              ? sorted[0].releaseDate
+              : new Date(sorted[0].releaseDate)
         })
       }
     }
@@ -148,6 +152,7 @@ export async function getLatestVersionsForSoftwareIds(
 export async function getLatestVersionWithDownloadUrl(softwareId: number): Promise<{
   id: number;
   version: string;
+  releaseDate: Date;
   downloadUrl: string | null
 } | null> {
   try {
@@ -190,10 +195,45 @@ export async function getLatestVersionWithDownloadUrl(softwareId: number): Promi
     return {
       id: latestVersion.id,
       version: latestVersion.version,
+      releaseDate:
+        latestVersion.releaseDate instanceof Date
+          ? latestVersion.releaseDate
+          : new Date(latestVersion.releaseDate),
       downloadUrl
     }
   } catch (error) {
     console.error('获取最新版本下载链接失败:', error)
+    return null
+  }
+}
+
+/**
+ * 获取软件最新稳定版本的发布日期（用于「最新更新时间」，不受访问量、元数据编辑影响）
+ */
+export async function getLatestVersionReleaseDate(softwareId: number): Promise<Date | null> {
+  try {
+    const info = await getLatestVersionWithDownloadUrl(softwareId)
+    return info?.releaseDate || null
+  } catch (error) {
+    console.error('获取最新版本发布日期失败:', error)
+    return null
+  }
+}
+
+/**
+ * 将 software.updated_at 同步为最新稳定版本的发布日期；没有稳定版本时保持原值
+ */
+export async function syncSoftwareUpdatedAt(softwareId: number): Promise<Date | null> {
+  try {
+    const releaseDate = await getLatestVersionReleaseDate(softwareId)
+    if (!releaseDate) return null
+    await db
+      .update(software)
+      .set({ updatedAt: releaseDate })
+      .where(eq(software.id, softwareId))
+    return releaseDate
+  } catch (error) {
+    console.warn(`同步软件 ${softwareId} 更新时间失败:`, error)
     return null
   }
 }
@@ -223,11 +263,12 @@ export async function updateLatestVersion(softwareId: number): Promise<boolean> 
 
     // 如果最新版本比当前版本新，则更新
     if (compareVersions(latestVersion, currentSoftware.currentVersion) > 0) {
+      const releaseDate = await getLatestVersionReleaseDate(softwareId)
       await db
         .update(software)
         .set({
           currentVersion: latestVersion,
-          updatedAt: new Date()
+          ...(releaseDate ? { updatedAt: releaseDate } : {})
         })
         .where(eq(software.id, softwareId))
 

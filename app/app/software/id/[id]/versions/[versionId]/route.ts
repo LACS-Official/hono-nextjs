@@ -3,6 +3,7 @@ import { unifiedDb as db, software, softwareVersionHistory } from '@/lib/unified
 import { eq, and } from 'drizzle-orm'
 import { corsResponse, handleOptions } from '@/lib/cors'
 import { authenticateRequest, isAuthorizedAdmin } from '@/lib/auth'
+import { syncSoftwareUpdatedAt, updateLatestVersion } from '@/lib/version-manager'
 
 // OPTIONS 处理
 export async function OPTIONS(request: NextRequest) {
@@ -198,6 +199,14 @@ export async function PUT(
         error: '更新失败，未找到指定的版本记录'
       }, { status: 404 }, origin, userAgent)
     }
+
+    // 版本发布日期或稳定标记可能变化，重新计算软件更新时间与当前版本号
+    try {
+      await syncSoftwareUpdatedAt(softwareId)
+      await updateLatestVersion(softwareId)
+    } catch (error) {
+      console.warn('[VERSION_UPDATE] 同步软件更新时间失败:', error)
+    }
     
     console.log(`[VERSION_UPDATE] 更新成功:`, {
       id: updatedVersion.id,
@@ -291,6 +300,14 @@ export async function DELETE(
         eq(softwareVersionHistory.softwareId, softwareId),
         eq(softwareVersionHistory.id, versionIdNum)
       ))
+
+    // 删除后重新计算软件更新时间与当前版本号
+    try {
+      await syncSoftwareUpdatedAt(softwareId)
+      await updateLatestVersion(softwareId)
+    } catch (error) {
+      console.warn('[VERSION_DELETE] 同步软件更新时间失败:', error)
+    }
 
     return corsResponse({
       success: true,

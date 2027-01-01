@@ -184,8 +184,7 @@ export async function POST(request: NextRequest) {
         const [updatedSoftware] = await db
           .update(software)
           .set({
-            viewCount: resetValue,
-            updatedAt: new Date()
+            viewCount: resetValue
           })
           .where(eq(software.id, softwareIdNum))
           .returning()
@@ -215,8 +214,7 @@ export async function POST(request: NextRequest) {
         const result = await db
           .update(software)
           .set({
-            viewCount: resetValue,
-            updatedAt: new Date()
+            viewCount: resetValue
           })
           .where(eq(software.isActive, true))
 

@@ -95,6 +95,12 @@ export async function GET(request: NextRequest) {
       case 'updatedAt':
         orderBy = sortOrder === 'desc' ? desc(software.updatedAt) : asc(software.updatedAt)
         break
+      case 'viewCount':
+        orderBy = sortOrder === 'desc' ? desc(software.viewCount) : asc(software.viewCount)
+        break
+      case 'id':
+        orderBy = sortOrder === 'desc' ? desc(software.id) : asc(software.id)
+        break
       default:
         orderBy = sortOrder === 'desc' ? desc(software.sortOrder) : asc(software.sortOrder)
     }
@@ -123,6 +129,9 @@ export async function GET(request: NextRequest) {
       const latestVersionInfo = versionsMap.get(processedSoftware.id)
       return {
         ...processedSoftware,
+        // 更新时间取最新稳定版本的发布日期，避免访问量变化导致时间不断刷新
+        updatedAt: latestVersionInfo?.releaseDate || processedSoftware.updatedAt,
+        lastVersionUpdatedAt: latestVersionInfo?.releaseDate || null,
         currentVersionId: latestVersionInfo?.id || null,
         latestVersion: latestVersionInfo?.version || processedSoftware.currentVersion
       }

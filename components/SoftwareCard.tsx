@@ -61,12 +61,9 @@ const SoftwareCard: React.FC<SoftwareCardProps> = ({
               </CardDescription>
             )}
           </div>
-          <Badge 
-            variant={software.isActive ? "default" : "destructive"} 
-            className={software.isActive ? "bg-green-500 hover:bg-green-600" : ""}
-          >
-            {software.isActive ? '已激活' : '已停用'}
-          </Badge>
+          {!software.isActive && (
+            <Badge variant="destructive">已停用</Badge>
+          )}
         </div>
       </CardHeader>
 
